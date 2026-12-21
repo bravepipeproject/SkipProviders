@@ -63,6 +63,11 @@ public final class MuxCutProvider implements SkipProvider {
     }
 
     @Override
+    public String defaultApiUrl() {
+        return DEFAULT_API_URL;
+    }
+
+    @Override
     public VideoSegment[] fetch(final int serviceId,
                                        final String videoId,
                                        final SegmentApiSettings settings,

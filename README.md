@@ -68,14 +68,24 @@ hash-prefixed `skipSegments` API vs MuxCut's REST `segment-sets` API for
 Rumble), so fetch access goes through the provider layer:
 
 ```java
+// Primary entry point: route by extractor service ID (e.g.
+// StreamInfo.getServiceId() in BravePipe) — clients never differentiate
+// between services/backends themselves. Only YouTube (0, universal) is
+// auto-registered; hosts wire other services once at startup, e.g.
+// SkipProviders.registerServiceId(ServiceList.Rumble.getServiceId(),
+//         new MuxCutProvider());
 VideoSegment[] segments = SkipProviders.getSegments(
-        SkipProviders.PLATFORM_YOUTUBE, // or PLATFORM_RUMBLE / PLATFORM_BILIBILI
         serviceId, videoId, settings, fetcher);
 ```
 
 Providers normalize their backend's responses (times, categories,
 UUIDs, actions, category filtering) into `VideoSegment`s, so
-clients only ever deal with one model. `SponsorBlockProtocolClient`
+clients only ever deal with one model. When the settings carry no API
+URL, each provider falls back to its built-in default;
+`SkipProviders.effectiveApiUrl(platform, settings)` (and
+`ReturnYouTubeDislikeClient.effectiveApiUrl(settings)`) expose the URL
+that will actually be used, for settings screens and diagnostics.
+`SponsorBlockProtocolClient`
 remains the direct SponsorBlock-protocol client used by the YouTube
 provider. See `SYNCING.md` for backend details and sync procedure.
 

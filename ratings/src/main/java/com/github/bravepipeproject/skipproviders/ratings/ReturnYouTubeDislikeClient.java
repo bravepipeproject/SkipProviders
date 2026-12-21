@@ -35,6 +35,17 @@ public final class ReturnYouTubeDislikeClient {
     }
 
     /**
+     * Resolves the API base URL actually used for the given settings:
+     * the user-supplied one when set, otherwise {@link #DEFAULT_API_URL}
+     * (trailing-slash normalized, as passed to requests). Intended for
+     * settings screens and diagnostics.
+     */
+    public static String effectiveApiUrl(
+            final ReturnYouTubeDislikeApiSettings settings) {
+        return normalizedBaseUrl(settings);
+    }
+
+    /**
      * @return the estimated counts, or {@code null} when the video ID or
      *         fetcher is missing, transport fails, or the response cannot
      *         be parsed

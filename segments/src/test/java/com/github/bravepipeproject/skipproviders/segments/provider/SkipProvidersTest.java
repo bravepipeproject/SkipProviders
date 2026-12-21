@@ -14,12 +14,23 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class SkipProvidersTest {
 
     private static final String VIDEO_ID = "vTest123";
     private static final int SERVICE_ID = 7;
+
+    @BeforeAll
+    static void registerHostProviders() {
+        // Host wiring, as BravePipe/PipePipe would do at startup: only
+        // YouTube (0) is auto-registered by the library.
+        SkipProviders.registerServiceId(
+                SkipProviders.SERVICE_ID_RUMBLE, new MuxCutProvider());
+        SkipProviders.registerServiceId(
+                SkipProviders.SERVICE_ID_BILIBILI, new BilibiliProvider());
+    }
 
     private static final String LIST_JSON =
             "["
@@ -90,7 +101,7 @@ class SkipProvidersTest {
         final RecordingFetcher fetcher = new RecordingFetcher();
 
         final VideoSegment[] segments = SkipProviders.getSegments(
-                SkipProviders.PLATFORM_RUMBLE, SERVICE_ID, VIDEO_ID,
+                SkipProviders.SERVICE_ID_RUMBLE, VIDEO_ID,
                 muxCutSettings(), fetcher);
 
         // intro kept, sponsor filtered by settings, unknown "hook" skipped,
@@ -102,7 +113,7 @@ class SkipProvidersTest {
         assertEquals(SegmentAction.SKIP, segments[0].action);
         assertEquals(53_436.0, segments[0].startTime);
         assertEquals(61_822.0, segments[0].endTime);
-        assertEquals(SERVICE_ID, segments[0].serviceId);
+        assertEquals(SkipProviders.SERVICE_ID_RUMBLE, segments[0].serviceId);
 
         assertEquals("set-chosen-3", segments[1].uuid);
         assertEquals(SegmentCategory.HIGHLIGHT, segments[1].category);
@@ -136,7 +147,7 @@ class SkipProvidersTest {
         settings.includeOutroCategory = true;
 
         final VideoSegment[] segments = SkipProviders.getSegments(
-                SkipProviders.PLATFORM_RUMBLE, SERVICE_ID, VIDEO_ID, settings, fetcher);
+                SkipProviders.SERVICE_ID_RUMBLE, VIDEO_ID, settings, fetcher);
 
         assertEquals(1, segments.length);
         assertEquals(SegmentCategory.OUTRO, segments[0].category);
@@ -152,10 +163,10 @@ class SkipProvidersTest {
                 SegmentAction.SKIP, SERVICE_ID);
 
         assertThrows(UnsupportedOperationException.class, () ->
-                SkipProviders.getProvider(SkipProviders.PLATFORM_RUMBLE)
+                SkipProviders.getProvider(SkipProviders.SERVICE_ID_RUMBLE)
                         .submitSegment(VIDEO_ID, segment, settings, fetcher));
         assertThrows(UnsupportedOperationException.class, () ->
-                SkipProviders.getProvider(SkipProviders.PLATFORM_RUMBLE)
+                SkipProviders.getProvider(SkipProviders.SERVICE_ID_RUMBLE)
                         .voteSegment("set-chosen-0", 1, settings, fetcher));
     }
 
@@ -167,12 +178,61 @@ class SkipProvidersTest {
         // apiUrl left null: the provider must fall back to its default.
 
         final VideoSegment[] segments = SkipProviders.getSegments(
-                SkipProviders.PLATFORM_YOUTUBE, SERVICE_ID, VIDEO_ID, settings, fetcher);
+                SkipProviders.SERVICE_ID_YOUTUBE, VIDEO_ID, settings, fetcher);
 
         assertEquals(1, segments.length);
         assertEquals(SegmentCategory.SPONSOR, segments[0].category);
         assertTrue(fetcher.getUrls.get(0).startsWith(
                 "https://sponsor.ajay.app/api/skipSegments/"), fetcher.getUrls.get(0));
+    }
+
+    @Test
+    void effectiveApiUrlFallsBackToProviderDefaults() {
+        assertEquals(SponsorBlockServerProvider.DEFAULT_API_URL,
+                SkipProviders.effectiveApiUrl(
+                        SkipProviders.PLATFORM_YOUTUBE, null));
+        assertEquals(MuxCutProvider.DEFAULT_API_URL,
+                SkipProviders.effectiveApiUrl(
+                        SkipProviders.PLATFORM_RUMBLE, new SegmentApiSettings()));
+        assertEquals(BilibiliProvider.DEFAULT_API_URL,
+                SkipProviders.effectiveApiUrl(
+                        SkipProviders.PLATFORM_BILIBILI, null));
+    }
+
+    @Test
+    void effectiveApiUrlPrefersUserSuppliedUrl() {
+        final SegmentApiSettings settings = new SegmentApiSettings();
+        settings.apiUrl = "https://example.invalid/api/";
+
+        assertEquals("https://example.invalid/api/",
+                SkipProviders.effectiveApiUrl(
+                        SkipProviders.PLATFORM_YOUTUBE, settings));
+        // Unknown platform: no provider default, settings value passes through.
+        assertEquals("https://example.invalid/api/",
+                SkipProviders.effectiveApiUrl("peertube", settings));
+        assertEquals(null, SkipProviders.effectiveApiUrl("peertube", null));
+    }
+
+    @Test
+    void effectiveApiUrlByServiceId() {
+        assertEquals(SponsorBlockServerProvider.DEFAULT_API_URL,
+                SkipProviders.effectiveApiUrl(SkipProviders.SERVICE_ID_YOUTUBE, null));
+        assertEquals(MuxCutProvider.DEFAULT_API_URL,
+                SkipProviders.effectiveApiUrl(
+                        SkipProviders.SERVICE_ID_RUMBLE, new SegmentApiSettings()));
+        // Unknown service ID: settings value passes through, else null.
+        assertEquals(null, SkipProviders.effectiveApiUrl(999, null));
+    }
+
+    @Test
+    void unknownServiceIdReturnsEmptyWithoutFetching() throws Exception {
+        final RecordingFetcher fetcher = new RecordingFetcher();
+
+        final VideoSegment[] segments = SkipProviders.getSegments(
+                999, VIDEO_ID, muxCutSettings(), fetcher);
+
+        assertEquals(0, segments.length);
+        assertTrue(fetcher.getUrls.isEmpty());
     }
 
     @Test

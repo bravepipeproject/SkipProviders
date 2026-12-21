@@ -27,6 +27,32 @@ public interface SkipProvider {
     String platform();
 
     /**
+     * @return this provider's built-in API base URL, used when the
+     *         settings carry none, or {@code null} when the provider has
+     *         no default (callers must then supply one)
+     */
+    default String defaultApiUrl() {
+        return null;
+    }
+
+    /**
+     * Resolves the API base URL this provider will actually use for the
+     * given settings: the user-supplied one when set, otherwise
+     * {@link #defaultApiUrl()}. Intended for settings screens and
+     * diagnostics that display the active endpoint; fetching applies the
+     * same rule internally.
+     *
+     * @return the effective API base URL, or {@code null} when neither
+     *         the settings nor the provider supply one
+     */
+    default String effectiveApiUrl(final SegmentApiSettings settings) {
+        if (settings != null && settings.apiUrl != null && !settings.apiUrl.isEmpty()) {
+            return settings.apiUrl;
+        }
+        return defaultApiUrl();
+    }
+
+    /**
      * Fetches the segments for one video from this provider.
      *
      * @param serviceId the host extractor's service ID, stamped onto the

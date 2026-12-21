@@ -15,12 +15,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class BilibiliProviderTest {
 
     private static final String VIDEO_ID = "BV1xx411c7mD";
-    private static final int SERVICE_ID = 42;
+    private static final int SERVICE_ID = SkipProviders.SERVICE_ID_BILIBILI;
+
+    @BeforeAll
+    static void registerHostProvider() {
+        // Host wiring, as a Bilibili-capable client would do at startup.
+        SkipProviders.registerServiceId(SERVICE_ID, new BilibiliProvider());
+    }
 
     private static final String RESPONSE =
             "[{\"videoID\":\"" + VIDEO_ID + "\",\"segments\":["
@@ -74,8 +81,7 @@ class BilibiliProviderTest {
         final RecordingFetcher fetcher = new RecordingFetcher();
 
         final VideoSegment[] segments = SkipProviders.getSegments(
-                SkipProviders.PLATFORM_BILIBILI, SERVICE_ID, VIDEO_ID,
-                settings(), fetcher);
+                SERVICE_ID, VIDEO_ID, settings(), fetcher);
 
         assertEquals(1, segments.length);
         assertEquals("uuid-bili", segments[0].uuid);
@@ -99,8 +105,7 @@ class BilibiliProviderTest {
         final SegmentApiSettings settings = settings();
         settings.apiUrl = "https://example.invalid/api/";
 
-        SkipProviders.getSegments(SkipProviders.PLATFORM_BILIBILI,
-                SERVICE_ID, VIDEO_ID, settings, fetcher);
+        SkipProviders.getSegments(SERVICE_ID, VIDEO_ID, settings, fetcher);
 
         assertTrue(fetcher.getUrls.get(0).startsWith(
                 "https://example.invalid/api/skipSegments/"), fetcher.getUrls.get(0));
@@ -113,7 +118,7 @@ class BilibiliProviderTest {
                 "", 1000, 2000, SegmentCategory.SPONSOR,
                 SegmentAction.SKIP, SERVICE_ID);
 
-        SkipProviders.getProvider(SkipProviders.PLATFORM_BILIBILI)
+        SkipProviders.getProvider(SERVICE_ID)
                 .submitSegment(VIDEO_ID, segment, settings(), fetcher);
 
         assertEquals(1, fetcher.postUrls.size());
@@ -128,7 +133,7 @@ class BilibiliProviderTest {
     void voteSendsOriginHeader() throws Exception {
         final RecordingFetcher fetcher = new RecordingFetcher();
 
-        SkipProviders.getProvider(SkipProviders.PLATFORM_BILIBILI)
+        SkipProviders.getProvider(SERVICE_ID)
                 .voteSegment("uuid-bili", 1, settings(), fetcher);
 
         assertEquals(1, fetcher.postUrls.size());

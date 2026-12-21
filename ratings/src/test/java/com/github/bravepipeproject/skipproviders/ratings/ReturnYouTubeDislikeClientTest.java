@@ -73,6 +73,18 @@ class ReturnYouTubeDislikeClientTest {
     }
 
     @Test
+    void effectiveApiUrlDefaultsAndNormalizes() {
+        assertEquals(ReturnYouTubeDislikeClient.DEFAULT_API_URL,
+                ReturnYouTubeDislikeClient.effectiveApiUrl(null));
+
+        final ReturnYouTubeDislikeApiSettings settings =
+                new ReturnYouTubeDislikeApiSettings();
+        settings.apiUrl = "https://example.invalid/api";
+        assertEquals("https://example.invalid/api/",
+                ReturnYouTubeDislikeClient.effectiveApiUrl(settings));
+    }
+
+    @Test
     void getDislikesReturnsMinusOneOnFailure() {
         final RecordingFetcher fetcher = new RecordingFetcher();
         fetcher.fail = true;
