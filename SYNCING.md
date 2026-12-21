@@ -33,6 +33,7 @@ sponsorblock directory itself last changed in `cf0574bf04`, 2026‑12‑05).
 | `Utils.java` | new local file (copied upstream `Utils` methods), package-private | 40 |
 | `Fetcher.java` | new, no upstream counterpart (incl. default header overloads) | 65 |
 | `BilibiliProvider.java` | new local provider (bsbsb.top; backend currently unavailable upstream, base URL overridable) | 96 |
+| `ReturnYouTubeDislikeClient.java` + `ReturnYouTubeDislikeInfo.java` + `ReturnYouTubeDislikeApiSettings.java` | adapted from TubularExtractor's `returnyoutubedislike` package (PipePipeExtractor has no such package — it hardcodes the fetch in its YouTube extractor); fetch-only, no vote registration; `apiUrl` defaults to `https://returnyoutubedislikeapi.com/` when unset | 95 / 25 / 13 |
 | `SkipProvider.java` | new local provider interface | 70 |
 | `SkipProviders.java` | new local registry/facade (youtube + rumble defaults) | 69 |
 | `SponsorBlockServerProvider.java` | new local wrapper delegating to the helper above | 70 |

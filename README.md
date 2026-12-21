@@ -79,6 +79,14 @@ clients only ever deal with one model. `SponsorBlockProtocolClient`
 remains the direct SponsorBlock-protocol client used by the YouTube
 provider. See `SYNCING.md` for backend details and sync procedure.
 
+## ReturnYouTubeDislike
+
+`ReturnYouTubeDislikeClient` fetches estimated dislike counts from
+returnyoutubedislikeapi.com (fetch-only; no vote registration). Like the
+segment providers, its API URL defaults to
+`https://returnyoutubedislikeapi.com/` when the settings carry none, so
+a user-supplied URL in settings always wins.
+
 ## License
 
 GPLv3 — see [LICENSE](LICENSE).
