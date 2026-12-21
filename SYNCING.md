@@ -32,6 +32,10 @@ sponsorblock directory itself last changed in `cf0574bf04`, 2026‑12‑05).
 | `SponsorBlockProtocolClient.java` | adapted: +57/−46 (package-normalized), 205→216 lines | 216 |
 | `Utils.java` | new local file (copied upstream `Utils` methods), package-private | 40 |
 | `Fetcher.java` | new, no upstream counterpart | 33 |
+| `SkipProvider.java` | new local provider interface | 70 |
+| `SkipProviders.java` | new local registry/facade (youtube + rumble defaults) | 69 |
+| `SponsorBlockServerProvider.java` | new local wrapper delegating to the helper above | 70 |
+| `MuxCutProvider.java` | new local provider for MuxCut's REST API (not SponsorBlock-wire-compatible); submit/vote unsupported pending format confirmation | 221 |
 
 The helper's core logic (category parameter building, JSON parsing loop)
 is textually unchanged. All divergence is at the seams:
@@ -47,6 +51,7 @@ is textually unchanged. All divergence is at the seams:
 | `Utils.encodeUrlUtf8` / `Utils.toSha256` | this library's own package-private `Utils`, same package, identical call sites |
 | `submit*(StreamInfo, ...)` + `AntiBotException` | `submit*(videoId, ...)` + `Fetcher`, `IOException` only |
 | `userAgent=PipePipe/1.1.0` (submit) | `userAgent=SkipProviders/1.0.0` |
+| capability gate + `getApiUrl(serviceId)` in helper | moved to providers: `SponsorBlockServerProvider` (youtube, default `sponsor.ajay.app/api/`), `MuxCutProvider` (rumble); unknown platform → empty via `SkipProviders` |
 
 ## Sync procedure
 

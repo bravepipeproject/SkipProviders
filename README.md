@@ -61,6 +61,24 @@ Java 8 target. The only runtime dependency is nanojson (same
 `com.github.TeamNewPipe:nanojson` fork/commit BravePipeExtractor uses, so
 consumers resolve a single version).
 
+## Providers
+
+Segment backends differ in wire format (the SponsorBlock server's
+hash-prefixed `skipSegments` API vs MuxCut's REST `segment-sets` API for
+Rumble), so fetch access goes through the provider layer:
+
+```java
+VideoSegment[] segments = SkipProviders.getSegments(
+        SkipProviders.PLATFORM_YOUTUBE, // or PLATFORM_RUMBLE
+        serviceId, videoId, settings, fetcher);
+```
+
+Providers normalize their backend's responses (times, categories,
+UUIDs, actions, category filtering) into `VideoSegment`s, so
+clients only ever deal with one model. `SponsorBlockProtocolClient`
+remains the direct SponsorBlock-protocol client used by the YouTube
+provider. See `SYNCING.md` for backend details and sync procedure.
+
 ## License
 
 GPLv3 — see [LICENSE](LICENSE).
