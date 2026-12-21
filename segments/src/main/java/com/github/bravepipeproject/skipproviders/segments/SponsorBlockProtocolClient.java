@@ -1,5 +1,6 @@
 package com.github.bravepipeproject.skipproviders.segments;
 
+import com.github.bravepipeproject.skipproviders.common.Fetcher;
 import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
 
 import com.grack.nanojson.JsonArray;
@@ -7,36 +8,54 @@ import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
 import com.grack.nanojson.JsonParserException;
 
-import org.schabi.newpipe.extractor.NewPipe;
-import org.schabi.newpipe.extractor.ServiceList;
-import org.schabi.newpipe.extractor.StreamingService;
-import org.schabi.newpipe.extractor.downloader.Response;
-import org.schabi.newpipe.extractor.exceptions.ParsingException;
-import org.schabi.newpipe.extractor.exceptions.AntiBotException;
-import org.schabi.newpipe.extractor.stream.StreamExtractor;
-import org.schabi.newpipe.extractor.stream.StreamInfo;
-import org.schabi.newpipe.extractor.utils.Utils;
-
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 
+/**
+ * SponsorBlock API client.
+ *
+ * <p>Adapted from PipePipeExtractor's
+ * {@code com.github.bravepipeproject.skipproviders.segments.SponsorBlockProtocolClient}
+ * (itself imported from Tubular/TubularExtractor), with the extractor
+ * couplings removed:</p>
+ * <ul>
+ *   <li>{@code StreamExtractor}/{@code StreamInfo} parameters are replaced by
+ *       plain {@code serviceId} and {@code videoId} arguments; deciding
+ *       whether a service supports SponsorBlock is the caller's job.</li>
+ *   <li>{@code NewPipe.getDownloader()} is replaced by a {@link Fetcher}
+ *       supplied by the host application.</li>
+ *   <li>{@code Utils.encodeUrlUtf8}/{@code Utils.toSha256} live in this
+ *       library's own package-private {@link Utils} class, so call sites
+ *       keep upstream's exact form.</li>
+ *   <li>The API base URL comes from {@link SegmentApiSettings#apiUrl}
+ *       instead of a per-service lookup, so additional providers (for
+ *       example a SponsorBlock-compatible database for another service) can
+ *       be plugged in by the caller.</li>
+ *   <li>Submit/vote return the response body {@code String} instead of the
+ *       extractor {@code Response} type.</li>
+ * </ul>
+ *
+ * <p>The package and class/field names are deliberately kept identical to
+ * PipePipeExtractor/TubularExtractor so that upstream changes there can be
+ * cherry-picked into this library with minimal pain.</p>
+ */
 public final class SponsorBlockProtocolClient {
 
     private SponsorBlockProtocolClient() {
     }
 
-    public static VideoSegment[] getSegments(final StreamExtractor extractor,
-                                                    final SegmentApiSettings apiSettings)
-            throws UnsupportedEncodingException, ParsingException {
-        if (!extractor.getService().getServiceInfo()
-                .getMediaCapabilities()
-                .contains(StreamingService.ServiceInfo.MediaCapability.SPONSORBLOCK)) {
+    public static VideoSegment[] getSegments(final int serviceId,
+                                                    String videoId,
+                                                    final SegmentApiSettings apiSettings,
+                                                    final Fetcher fetcher)
+            throws UnsupportedEncodingException {
+        if (videoId == null || apiSettings == null || fetcher == null
+                || apiSettings.apiUrl == null || apiSettings.apiUrl.isEmpty()) {
             return new VideoSegment[0];
         }
 
-        String videoId = extractor.getId();
         videoId = videoId.split("\\?")[0];
 
         final ArrayList<String> categoryParamList = new ArrayList<>();
@@ -86,7 +105,7 @@ public final class SponsorBlockProtocolClient {
             return new VideoSegment[0];
         }
 
-        final String apiUrl = getApiUrl(extractor.getServiceId());
+        final String apiUrl = apiSettings.apiUrl;
         final String url = apiUrl + "skipSegments/" + videoIdHash.substring(0, 4)
                 + "?categories=" + categoryParams
                 + "&actionTypes=" + actionParams
@@ -95,10 +114,10 @@ public final class SponsorBlockProtocolClient {
         JsonArray responseArray = null;
 
         try {
-            final String responseBody = NewPipe.getDownloader().get(url).responseBody();
+            final String responseBody = fetcher.get(url);
 
             responseArray = JsonParser.array().from(responseBody);
-        } catch (AntiBotException | IOException | JsonParserException e) {
+        } catch (IOException | JsonParserException e) {
             // ignored
         }
 
@@ -139,7 +158,7 @@ public final class SponsorBlockProtocolClient {
                         new VideoSegment(uuid, startTime, endTime,
                                 SegmentCategory.fromApiName(category),
                                 SegmentAction.fromApiName(action),
-                                extractor.getServiceId());
+                                serviceId);
                 result.add(sponsorBlockSegment);
             }
         }
@@ -147,18 +166,17 @@ public final class SponsorBlockProtocolClient {
         return result.toArray(new VideoSegment[0]);
     }
 
-    public static Response submitVideoSegment(
-            final StreamInfo streamInfo,
+    public static String submitVideoSegment(
+            String videoId,
             final VideoSegment segment,
             final String apiUrl,
-            final String userId)
-            throws IOException, AntiBotException {
+            final String userId,
+            final Fetcher fetcher)
+            throws IOException {
         if (segment.category == SegmentCategory.PENDING) {
             return null;
         }
 
-
-        String videoId = streamInfo.getId();
         videoId = videoId.split("\\?")[0];
 
         final String actionType = segment.category == SegmentCategory.HIGHLIGHT
@@ -176,32 +194,22 @@ public final class SponsorBlockProtocolClient {
                 + "&endTime=" + endInSeconds
                 + "&category=" + segment.category.getApiName()
                 + "&userID=" + userId
-                + "&userAgent=PipePipe/1.1.0"
+                + "&userAgent=SkipProviders/1.0.0"
                 + "&actionType=" + actionType;
-        return NewPipe.getDownloader().post(url, null, new byte[0]);
+        return fetcher.post(url);
     }
 
-    public static Response submitVideoSegmentVote(final String uuid,
-                                                          final String apiUrl,
-                                                          final int vote,
-                                                          final String userId)
-            throws IOException, AntiBotException {
+    public static String submitVideoSegmentVote(final String uuid,
+                                                       final String apiUrl,
+                                                       final int vote,
+                                                       final String userId,
+                                                       final Fetcher fetcher)
+            throws IOException {
         final String url = apiUrl + "voteOnSponsorTime?"
                 + "UUID=" + uuid
                 + "&userID=" + userId
                 + "&type=" + vote;
 
-        return NewPipe.getDownloader().post(url, null, new byte[0]);
-    }
-
-    public static String getApiUrl(StreamInfo streamInfo) {
-        return getApiUrl(streamInfo.getServiceId());
-    }
-
-    public static String getApiUrl(int serviceId) {
-        if (serviceId == ServiceList.YouTube.getServiceId()) {
-            return "https://sponsor.ajay.app/api/";
-        }
-        throw new IllegalArgumentException("SponsorBlock is not supported for service " + serviceId);
+        return fetcher.post(url);
     }
 }
