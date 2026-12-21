@@ -1,21 +1,21 @@
 package com.github.bravepipeproject.skipproviders.segments;
 
-public enum SponsorBlockAction {
+public enum SegmentAction {
     SKIP("skip"),
     POI("poi");
 
     private final String apiName;
 
-    SponsorBlockAction(final String apiName) {
+    SegmentAction(final String apiName) {
         this.apiName = apiName;
     }
 
-    public static SponsorBlockAction fromApiName(final String apiName) {
+    public static SegmentAction fromApiName(final String apiName) {
         switch (apiName) {
             case "skip":
-                return SponsorBlockAction.SKIP;
+                return SegmentAction.SKIP;
             case "poi":
-                return SponsorBlockAction.POI;
+                return SegmentAction.POI;
             default:
                 throw new IllegalArgumentException("Invalid API name");
         }

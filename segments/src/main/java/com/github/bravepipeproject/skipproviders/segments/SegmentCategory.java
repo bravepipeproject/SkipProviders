@@ -1,6 +1,6 @@
 package com.github.bravepipeproject.skipproviders.segments;
 
-public enum SponsorBlockCategory {
+public enum SegmentCategory {
     SPONSOR("sponsor"),
     INTRO("intro"),
     OUTRO("outro"),
@@ -14,30 +14,30 @@ public enum SponsorBlockCategory {
 
     private final String apiName;
 
-    SponsorBlockCategory(final String apiName) {
+    SegmentCategory(final String apiName) {
         this.apiName = apiName;
     }
 
-    public static SponsorBlockCategory fromApiName(final String apiName) {
+    public static SegmentCategory fromApiName(final String apiName) {
         switch (apiName) {
             case "sponsor":
-                return SponsorBlockCategory.SPONSOR;
+                return SegmentCategory.SPONSOR;
             case "intro":
-                return SponsorBlockCategory.INTRO;
+                return SegmentCategory.INTRO;
             case "outro":
-                return SponsorBlockCategory.OUTRO;
+                return SegmentCategory.OUTRO;
             case "interaction":
-                return SponsorBlockCategory.INTERACTION;
+                return SegmentCategory.INTERACTION;
             case "poi_highlight":
-                return SponsorBlockCategory.HIGHLIGHT;
+                return SegmentCategory.HIGHLIGHT;
             case "selfpromo":
-                return SponsorBlockCategory.SELF_PROMO;
+                return SegmentCategory.SELF_PROMO;
             case "music_offtopic":
-                return SponsorBlockCategory.NON_MUSIC;
+                return SegmentCategory.NON_MUSIC;
             case "preview":
-                return SponsorBlockCategory.PREVIEW;
+                return SegmentCategory.PREVIEW;
             case "filler":
-                return SponsorBlockCategory.FILLER;
+                return SegmentCategory.FILLER;
             default:
                 throw new IllegalArgumentException("Invalid API name");
         }

@@ -2,17 +2,17 @@ package com.github.bravepipeproject.skipproviders.segments;
 
 import java.io.Serializable;
 
-public class SponsorBlockSegment implements Serializable {
+public class VideoSegment implements Serializable {
     public String uuid;
     public double startTime;
     public double endTime;
-    public SponsorBlockCategory category;
-    public SponsorBlockAction action;
+    public SegmentCategory category;
+    public SegmentAction action;
     public int serviceId;
 
-    public SponsorBlockSegment(final String uuid, final double startTime, final double endTime,
-                               final SponsorBlockCategory category,
-                               final SponsorBlockAction action,
+    public VideoSegment(final String uuid, final double startTime, final double endTime,
+                               final SegmentCategory category,
+                               final SegmentAction action,
                                final int serviceId) {
         // NOTE: start/end times are in milliseconds
 
@@ -25,7 +25,7 @@ public class SponsorBlockSegment implements Serializable {
 
         // since "highlight" segments are marked with the same start time and end time,
         // increment the end time by 1 second (so it is actually visible on the seekbar)
-        if (this.category == SponsorBlockCategory.HIGHLIGHT) {
+        if (this.category == SegmentCategory.HIGHLIGHT) {
             this.endTime = this.startTime + 1000;
         }
     }

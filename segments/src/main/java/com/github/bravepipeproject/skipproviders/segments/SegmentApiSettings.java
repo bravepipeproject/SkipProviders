@@ -1,6 +1,6 @@
 package com.github.bravepipeproject.skipproviders.segments;
 
-public class SponsorBlockApiSettings {
+public class SegmentApiSettings {
     public String apiUrl;
     public String userId;
     public boolean includeSponsorCategory;

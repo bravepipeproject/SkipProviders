@@ -22,18 +22,18 @@ import java.io.UnsupportedEncodingException;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 
-public final class SponsorBlockExtractorHelper {
+public final class SponsorBlockProtocolClient {
 
-    private SponsorBlockExtractorHelper() {
+    private SponsorBlockProtocolClient() {
     }
 
-    public static SponsorBlockSegment[] getSegments(final StreamExtractor extractor,
-                                                    final SponsorBlockApiSettings apiSettings)
+    public static VideoSegment[] getSegments(final StreamExtractor extractor,
+                                                    final SegmentApiSettings apiSettings)
             throws UnsupportedEncodingException, ParsingException {
         if (!extractor.getService().getServiceInfo()
                 .getMediaCapabilities()
                 .contains(StreamingService.ServiceInfo.MediaCapability.SPONSORBLOCK)) {
-            return new SponsorBlockSegment[0];
+            return new VideoSegment[0];
         }
 
         String videoId = extractor.getId();
@@ -42,36 +42,36 @@ public final class SponsorBlockExtractorHelper {
         final ArrayList<String> categoryParamList = new ArrayList<>();
 
         if (apiSettings.includeSponsorCategory) {
-            categoryParamList.add(SponsorBlockCategory.SPONSOR.getApiName());
+            categoryParamList.add(SegmentCategory.SPONSOR.getApiName());
         }
         if (apiSettings.includeIntroCategory) {
-            categoryParamList.add(SponsorBlockCategory.INTRO.getApiName());
+            categoryParamList.add(SegmentCategory.INTRO.getApiName());
         }
         if (apiSettings.includeOutroCategory) {
-            categoryParamList.add(SponsorBlockCategory.OUTRO.getApiName());
+            categoryParamList.add(SegmentCategory.OUTRO.getApiName());
         }
         if (apiSettings.includeInteractionCategory) {
-            categoryParamList.add(SponsorBlockCategory.INTERACTION.getApiName());
+            categoryParamList.add(SegmentCategory.INTERACTION.getApiName());
         }
         if (apiSettings.includeHighlightCategory) {
-            categoryParamList.add(SponsorBlockCategory.HIGHLIGHT.getApiName());
+            categoryParamList.add(SegmentCategory.HIGHLIGHT.getApiName());
         }
         if (apiSettings.includeSelfPromoCategory) {
-            categoryParamList.add(SponsorBlockCategory.SELF_PROMO.getApiName());
+            categoryParamList.add(SegmentCategory.SELF_PROMO.getApiName());
         }
         if (apiSettings.includeMusicCategory) {
-            categoryParamList.add(SponsorBlockCategory.NON_MUSIC.getApiName());
+            categoryParamList.add(SegmentCategory.NON_MUSIC.getApiName());
         }
         if (apiSettings.includePreviewCategory) {
-            categoryParamList.add(SponsorBlockCategory.PREVIEW.getApiName());
+            categoryParamList.add(SegmentCategory.PREVIEW.getApiName());
         }
 
         if (apiSettings.includeFillerCategory) {
-            categoryParamList.add(SponsorBlockCategory.FILLER.getApiName());
+            categoryParamList.add(SegmentCategory.FILLER.getApiName());
         }
 
         if (categoryParamList.isEmpty()) {
-            return new SponsorBlockSegment[0];
+            return new VideoSegment[0];
         }
 
         final String categoryParams = Utils.encodeUrlUtf8(
@@ -83,7 +83,7 @@ public final class SponsorBlockExtractorHelper {
         try {
             videoIdHash = Utils.toSha256(videoId);
         } catch (NoSuchAlgorithmException e) {
-            return new SponsorBlockSegment[0];
+            return new VideoSegment[0];
         }
 
         final String apiUrl = getApiUrl(extractor.getServiceId());
@@ -103,10 +103,10 @@ public final class SponsorBlockExtractorHelper {
         }
 
         if (responseArray == null) {
-            return new SponsorBlockSegment[0];
+            return new VideoSegment[0];
         }
 
-        final ArrayList<SponsorBlockSegment> result = new ArrayList<>();
+        final ArrayList<VideoSegment> result = new ArrayList<>();
 
         for (final Object obj1 : responseArray) {
             final JsonObject jObj1 = (JsonObject) obj1;
@@ -135,25 +135,25 @@ public final class SponsorBlockExtractorHelper {
                 final String category = jObj2.getString("category");
                 final String action = jObj2.getString("actionType");
 
-                final SponsorBlockSegment sponsorBlockSegment =
-                        new SponsorBlockSegment(uuid, startTime, endTime,
-                                SponsorBlockCategory.fromApiName(category),
-                                SponsorBlockAction.fromApiName(action),
+                final VideoSegment sponsorBlockSegment =
+                        new VideoSegment(uuid, startTime, endTime,
+                                SegmentCategory.fromApiName(category),
+                                SegmentAction.fromApiName(action),
                                 extractor.getServiceId());
                 result.add(sponsorBlockSegment);
             }
         }
 
-        return result.toArray(new SponsorBlockSegment[0]);
+        return result.toArray(new VideoSegment[0]);
     }
 
-    public static Response submitSponsorBlockSegment(
+    public static Response submitVideoSegment(
             final StreamInfo streamInfo,
-            final SponsorBlockSegment segment,
+            final VideoSegment segment,
             final String apiUrl,
             final String userId)
             throws IOException, AntiBotException {
-        if (segment.category == SponsorBlockCategory.PENDING) {
+        if (segment.category == SegmentCategory.PENDING) {
             return null;
         }
 
@@ -161,12 +161,12 @@ public final class SponsorBlockExtractorHelper {
         String videoId = streamInfo.getId();
         videoId = videoId.split("\\?")[0];
 
-        final String actionType = segment.category == SponsorBlockCategory.HIGHLIGHT
+        final String actionType = segment.category == SegmentCategory.HIGHLIGHT
                 ? "poi"
                 : "skip";
 
         final double startInSeconds = segment.startTime / 1000.0;
-        final double endInSeconds = segment.category == SponsorBlockCategory.HIGHLIGHT
+        final double endInSeconds = segment.category == SegmentCategory.HIGHLIGHT
                 ? startInSeconds
                 : segment.endTime / 1000.0;
 
@@ -181,7 +181,7 @@ public final class SponsorBlockExtractorHelper {
         return NewPipe.getDownloader().post(url, null, new byte[0]);
     }
 
-    public static Response submitSponsorBlockSegmentVote(final String uuid,
+    public static Response submitVideoSegmentVote(final String uuid,
                                                           final String apiUrl,
                                                           final int vote,
                                                           final String userId)
