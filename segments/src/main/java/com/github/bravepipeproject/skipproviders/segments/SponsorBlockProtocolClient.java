@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Map;
 
 /**
  * SponsorBlock API client.
@@ -29,6 +30,10 @@ import java.util.ArrayList;
  *   <li>{@code Utils.encodeUrlUtf8}/{@code Utils.toSha256} live in this
  *       library's own package-private {@link Utils} class, so call sites
  *       keep upstream's exact form.</li>
+ *   <li>The {@code userAgent} query parameter and extra request headers
+ *       are parameters (with upstream-shaped defaults) because bsbsb.top
+ *       rejects unknown query parameters and requires an {@code Origin}
+ *       header; see {@link BilibiliProvider}.</li>
  *   <li>The API base URL comes from {@link SegmentApiSettings#apiUrl}
  *       instead of a per-service lookup, so additional providers (for
  *       example a SponsorBlock-compatible database for another service) can
@@ -55,6 +60,23 @@ public final class SponsorBlockProtocolClient {
                                                     String videoId,
                                                     final SegmentApiSettings apiSettings,
                                                     final Fetcher fetcher)
+            throws UnsupportedEncodingException {
+        return getSegments(serviceId, videoId, apiSettings, fetcher, true, null);
+    }
+
+    /**
+     * @param includeUserAgentParam whether to append the {@code userAgent}
+     *        query parameter sponsor.ajay.app expects; bsbsb.top rejects
+     *        unknown query parameters, so the Bilibili provider passes false
+     * @param headers additional request headers (for example bsbsb.top's
+     *        required {@code Origin} header), or {@code null}
+     */
+    public static VideoSegment[] getSegments(final int serviceId,
+                                                    String videoId,
+                                                    final SegmentApiSettings apiSettings,
+                                                    final Fetcher fetcher,
+                                                    final boolean includeUserAgentParam,
+                                                    final Map<String, String> headers)
             throws UnsupportedEncodingException {
         if (videoId == null || apiSettings == null || fetcher == null
                 || apiSettings.apiUrl == null || apiSettings.apiUrl.isEmpty()) {
@@ -114,12 +136,13 @@ public final class SponsorBlockProtocolClient {
         final String url = apiUrl + "skipSegments/" + videoIdHash.substring(0, 4)
                 + "?categories=" + categoryParams
                 + "&actionTypes=" + actionParams
-                + "&userAgent=Mozilla/5.0";
+                + (includeUserAgentParam ? "&userAgent=Mozilla/5.0" : "");
 
         JsonArray responseArray = null;
 
         try {
-            final String responseBody = fetcher.get(url);
+            final String responseBody = headers == null
+                    ? fetcher.get(url) : fetcher.get(url, headers);
 
             responseArray = JsonParser.array().from(responseBody);
         } catch (IOException | JsonParserException e) {
@@ -178,6 +201,19 @@ public final class SponsorBlockProtocolClient {
             final String userId,
             final Fetcher fetcher)
             throws IOException {
+        return submitVideoSegment(
+                videoId, segment, apiUrl, userId, fetcher, true, null);
+    }
+
+    public static String submitVideoSegment(
+            String videoId,
+            final VideoSegment segment,
+            final String apiUrl,
+            final String userId,
+            final Fetcher fetcher,
+            final boolean includeUserAgentParam,
+            final Map<String, String> headers)
+            throws IOException {
         if (segment.category == SegmentCategory.PENDING) {
             return null;
         }
@@ -199,9 +235,9 @@ public final class SponsorBlockProtocolClient {
                 + "&endTime=" + endInSeconds
                 + "&category=" + segment.category.getApiName()
                 + "&userID=" + userId
-                + "&userAgent=SkipProviders/1.0.0"
+                + (includeUserAgentParam ? "&userAgent=SkipProviders/1.0.0" : "")
                 + "&actionType=" + actionType;
-        return fetcher.post(url);
+        return headers == null ? fetcher.post(url) : fetcher.post(url, headers);
     }
 
     public static String submitVideoSegmentVote(final String uuid,
@@ -210,11 +246,21 @@ public final class SponsorBlockProtocolClient {
                                                        final String userId,
                                                        final Fetcher fetcher)
             throws IOException {
+        return submitVideoSegmentVote(uuid, apiUrl, vote, userId, fetcher, null);
+    }
+
+    public static String submitVideoSegmentVote(final String uuid,
+                                                       final String apiUrl,
+                                                       final int vote,
+                                                       final String userId,
+                                                       final Fetcher fetcher,
+                                                       final Map<String, String> headers)
+            throws IOException {
         final String url = apiUrl + "voteOnSponsorTime?"
                 + "UUID=" + uuid
                 + "&userID=" + userId
                 + "&type=" + vote;
 
-        return fetcher.post(url);
+        return headers == null ? fetcher.post(url) : fetcher.post(url, headers);
     }
 }

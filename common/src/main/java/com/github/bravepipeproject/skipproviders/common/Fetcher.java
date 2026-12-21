@@ -1,6 +1,7 @@
 package com.github.bravepipeproject.skipproviders.common;
 
 import java.io.IOException;
+import java.util.Map;
 
 /**
  * Transport abstraction for {@link SponsorBlockProtocolClient}.
@@ -30,4 +31,35 @@ public interface Fetcher {
      * @throws IOException on any transport failure
      */
     String post(String url) throws IOException;
+
+    /**
+     * GET with additional headers, for providers that require them (for
+     * example bsbsb.top requires an {@code Origin} header). The default
+     * implementation ignores {@code headers} and delegates to
+     * {@link #get(String)}; hosts serving such providers must override
+     * this method to actually send them. {@code headers} may be null, in
+     * which case implementations should behave like {@link #get(String)}.
+     *
+     * @param url     the full request URL
+     * @param headers additional request headers, or {@code null}
+     * @return the response body
+     * @throws IOException on any transport failure
+     */
+    default String get(final String url, final Map<String, String> headers)
+            throws IOException {
+        return get(url);
+    }
+
+    /**
+     * POST with additional headers; see {@link #get(String, Map)}.
+     *
+     * @param url     the full request URL
+     * @param headers additional request headers, or {@code null}
+     * @return the response body
+     * @throws IOException on any transport failure
+     */
+    default String post(final String url, final Map<String, String> headers)
+            throws IOException {
+        return post(url);
+    }
 }

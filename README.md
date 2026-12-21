@@ -69,7 +69,7 @@ Rumble), so fetch access goes through the provider layer:
 
 ```java
 VideoSegment[] segments = SkipProviders.getSegments(
-        SkipProviders.PLATFORM_YOUTUBE, // or PLATFORM_RUMBLE
+        SkipProviders.PLATFORM_YOUTUBE, // or PLATFORM_RUMBLE / PLATFORM_BILIBILI
         serviceId, videoId, settings, fetcher);
 ```
 

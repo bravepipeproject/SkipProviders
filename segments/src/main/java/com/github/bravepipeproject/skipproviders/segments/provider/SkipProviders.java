@@ -11,8 +11,10 @@ import java.util.concurrent.ConcurrentMap;
 /**
  * Registry and facade for {@link SkipProvider}s.
  *
- * <p>By default the SponsorBlock server ({@link #PLATFORM_YOUTUBE}) and
- * MuxCut ({@link #PLATFORM_RUMBLE}) providers are registered. Host
+ * <p>By default the SponsorBlock server ({@link #PLATFORM_YOUTUBE}),
+ * MuxCut ({@link #PLATFORM_RUMBLE}), and Bilibili SponsorBlock/bsbsb.top
+ * ({@link #PLATFORM_BILIBILI}, currently unavailable upstream) providers
+ * are registered. Host
  * applications fetch through {@link #getSegments(String, int, String,
  * SegmentApiSettings, Fetcher)} and never see transport or format
  * differences between backends; they can register additional or
@@ -27,6 +29,7 @@ public final class SkipProviders {
 
     public static final String PLATFORM_YOUTUBE = "youtube";
     public static final String PLATFORM_RUMBLE = "rumble";
+    public static final String PLATFORM_BILIBILI = "bilibili";
 
     private static final ConcurrentMap<String, SkipProvider> PROVIDERS =
             new ConcurrentHashMap<>();
@@ -34,6 +37,7 @@ public final class SkipProviders {
     static {
         register(new SponsorBlockServerProvider());
         register(new MuxCutProvider());
+        register(new BilibiliProvider());
     }
 
     private SkipProviders() {

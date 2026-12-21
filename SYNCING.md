@@ -29,9 +29,10 @@ sponsorblock directory itself last changed in `cf0574bf04`, 2026‑12‑05).
 | `SegmentCategory.java` | identical except package line | 49 |
 | `VideoSegment.java` | identical except package line | 32 |
 | `SegmentApiSettings.java` | identical except package line | 15 |
-| `SponsorBlockProtocolClient.java` | adapted: +57/−46 (package-normalized), 205→216 lines | 216 |
+| `SponsorBlockProtocolClient.java` | adapted: +105/−48 (package-normalized), 205→262 lines; includes the bsbsb.top branches PipePipeExtractor removed in `cf0574bf04` (re-added for `BilibiliProvider`: no-`userAgent` overloads + header params) | 262 |
 | `Utils.java` | new local file (copied upstream `Utils` methods), package-private | 40 |
-| `Fetcher.java` | new, no upstream counterpart | 33 |
+| `Fetcher.java` | new, no upstream counterpart (incl. default header overloads) | 65 |
+| `BilibiliProvider.java` | new local provider (bsbsb.top; backend currently unavailable upstream, base URL overridable) | 96 |
 | `SkipProvider.java` | new local provider interface | 70 |
 | `SkipProviders.java` | new local registry/facade (youtube + rumble defaults) | 69 |
 | `SponsorBlockServerProvider.java` | new local wrapper delegating to the helper above | 70 |
@@ -51,7 +52,8 @@ is textually unchanged. All divergence is at the seams:
 | `Utils.encodeUrlUtf8` / `Utils.toSha256` | this library's own package-private `Utils`, same package, identical call sites |
 | `submit*(StreamInfo, ...)` + `AntiBotException` | `submit*(videoId, ...)` + `Fetcher`, `IOException` only |
 | `userAgent=PipePipe/1.1.0` (submit) | `userAgent=SkipProviders/1.0.0` |
-| capability gate + `getApiUrl(serviceId)` in helper | moved to providers: `SponsorBlockServerProvider` (youtube, default `sponsor.ajay.app/api/`), `MuxCutProvider` (rumble); unknown platform → empty via `SkipProviders` |
+| capability gate + `getApiUrl(serviceId)` in helper | moved to providers: `SponsorBlockServerProvider` (youtube, default `sponsor.ajay.app/api/`), `MuxCutProvider` (rumble), `BilibiliProvider` (bilibili, default `bsbsb.top/api/`, no `userAgent` param + `Origin` header — re-added from PipePipeExtractor `cf0574bf04^`); unknown platform → empty via `SkipProviders` |
+| `Downloader.get(url, headers)` (Bilibili only, upstream) | `Fetcher.get/post(url, headers)` default methods (ignore headers unless host overrides) |
 
 ## Sync procedure
 
