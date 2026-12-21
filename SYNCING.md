@@ -1,0 +1,77 @@
+# Syncing from PipePipeExtractor
+
+This library is a decoupled copy of PipePipeExtractor's
+`org.schabi.newpipe.extractor.sponsorblock` package (itself imported from
+Tubular). History is kept in four layers so upstream changes can be
+replayed mechanically:
+
+1. Gradle layout commit — no code (all three modules declared upfront).
+2. Import commit — PipePipeExtractor files placed directly in the
+   `segments` module with only the package line replaced (otherwise
+   verbatim; own artifact identity, no duplicate-class clash if
+   upstream ever gains its own sponsorblock package).
+3. Rename commit — SponsorBlock* model/helper classes renamed to
+   generic names (see the mapping table below); upstream syncs replay
+   onto the import commit, then rebase rename + adaptation commits.
+4. Adaptation commit(s) — decoupling from the extractor, helper only.
+
+All divergence counts below are measured with the package line normalized
+away.
+
+## Current divergence (measured at import)
+
+Import base: PipePipeExtractor `main@3f0e7424adb` (2026‑12‑21; the
+sponsorblock directory itself last changed in `cf0574bf04`, 2026‑12‑05).
+
+| File | State | Lines |
+|---|---|---|
+| `SegmentAction.java` | identical except package line | 27 |
+| `SegmentCategory.java` | identical except package line | 49 |
+| `VideoSegment.java` | identical except package line | 32 |
+| `SegmentApiSettings.java` | identical except package line | 15 |
+| `SponsorBlockProtocolClient.java` | adapted: +57/−46 (package-normalized), 205→216 lines | 216 |
+| `Utils.java` | new local file (copied upstream `Utils` methods), package-private | 40 |
+| `Fetcher.java` | new, no upstream counterpart | 33 |
+
+The helper's core logic (category parameter building, JSON parsing loop)
+is textually unchanged. All divergence is at the seams:
+
+| PipePipeExtractor (upstream) | This library |
+|---|---|
+| package `org.schabi.newpipe.extractor.sponsorblock` | package `com.github.bravepipeproject.skipproviders.segments` (renamed pre-publish; normalize the package line when comparing) |
+| `getSegments(StreamExtractor, settings)` | `getSegments(serviceId, videoId, settings, fetcher)` |
+| `SPONSORBLOCK` media-capability check | caller decides; `serviceId` is stamped on segments |
+| `getApiUrl(serviceId)` (YouTube-only map) | `settings.apiUrl` used as-is |
+| `NewPipe.getDownloader().get(url).responseBody()` | `fetcher.get(url)` |
+| `NewPipe.getDownloader().post(url, null, new byte[0])` → `Response` | `fetcher.post(url)` → `String` |
+| `Utils.encodeUrlUtf8` / `Utils.toSha256` | this library's own package-private `Utils`, same package, identical call sites |
+| `submit*(StreamInfo, ...)` + `AntiBotException` | `submit*(videoId, ...)` + `Fetcher`, `IOException` only |
+| `userAgent=PipePipe/1.1.0` (submit) | `userAgent=SkipProviders/1.0.0` |
+
+## Sync procedure
+
+1. Run `scripts/check-upstream-diff.sh [upstream-ref]` to see, per file,
+   what changed upstream since the import commit and how it differs from
+   the adapted tree. (Default ref: `main`.)
+2. For the four renamed upstream files: copy the new upstream
+    version over the renamed local file, replace its package line with
+    `com.github.bravepipeproject.skipproviders.segments` and rename class
+    references per the mapping table — they never conflict beyond the
+    package line and names. (`scripts/check-upstream-diff.sh` already compares
+   with the package line normalized away.)
+3. For new upstream files in the package: copy, fix the package line,
+   then adapt only if they reference extractor classes (apply the
+   mapping table above).
+4. For `SponsorBlockProtocolClient.java` changes: cherry-pick/rebase
+   workflow — apply the upstream change on top of the verbatim-import
+   commit (already in the segments module), then rebase the
+   adaptation commits on top and resolve the seam hunks
+   listed above; the rename commit may report move/package conflicts —
+   keep the new namespace. Expect conflicts only where signatures,
+   imports, or fetch lines were touched; parsing-logic hunks apply cleanly.
+   Keep upstream variable names and statement flow in adapted code
+   (e.g. reassigning `videoId` instead of introducing a new local) —
+   every renamed local is a needless hunk in future syncs.
+5. Re-run `./gradlew test` and extend the fake-`Fetcher` test if parsing
+   behavior changed. Update the import-base line at the top of this file
+   and the divergent-line counts in the table.

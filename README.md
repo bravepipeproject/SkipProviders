@@ -12,9 +12,13 @@ interceptor, which also keeps KitKat/OkHttp 3.x working).
 Based on `org.schabi.newpipe.extractor.sponsorblock` from
 [PipePipeExtractor](https://github.com/InfinityLoop1308/PipePipeExtractor)
 (imported there from Tubular/TubularExtractor on 2025‑02‑05, originally
-polymorphicshade's NewPipe SponsorBlock fork). The package and class/field
-names are kept identical to PipePipeExtractor so upstream changes there can
-be cherry-picked with minimal pain.
+polymorphicshade's NewPipe SponsorBlock fork). Field and variable names
+are kept identical to PipePipeExtractor so upstream changes there can be
+synced with minimal pain; class names were renamed once (see SYNCING.md)
+and the package was renamed to
+`com.github.bravepipeproject.skipproviders.segments` before first publish (one line
+per file — own artifact identity, and no duplicate-class clash if upstream
+ever gains its own sponsorblock package inside the extractor).
 
 Adaptations from PipePipeExtractor (see the Javadoc on
 `SponsorBlockProtocolClient` for the full list):
@@ -31,6 +35,8 @@ Adaptations from PipePipeExtractor (see the Javadoc on
 `SegmentAction`, `SegmentCategory`, `VideoSegment`, and
 `SegmentApiSettings` are renamed copies of the PipePipeExtractor
 classes (see SYNCING.md).
+See [SYNCING.md](SYNCING.md) for the measured divergence and the
+procedure for syncing future upstream changes.
 
 ## Coordinates
 

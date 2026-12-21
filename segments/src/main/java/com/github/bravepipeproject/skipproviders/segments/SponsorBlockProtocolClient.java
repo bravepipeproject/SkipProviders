@@ -37,9 +37,14 @@ import java.util.ArrayList;
  *       extractor {@code Response} type.</li>
  * </ul>
  *
- * <p>The package and class/field names are deliberately kept identical to
- * PipePipeExtractor/TubularExtractor so that upstream changes there can be
- * cherry-picked into this library with minimal pain.</p>
+ * <p>Field and variable names are deliberately kept identical to
+ * PipePipeExtractor/TubularExtractor; class names were renamed once
+ * (see SYNCING.md) so that upstream changes there can be
+ * synced into this library with minimal pain. The package was renamed to
+ * {@code com.github.bravepipeproject.skipproviders.segments} before first publish so
+ * this artifact has its own identity and cannot clash with extractor
+ * classes if upstream ever gains its own sponsorblock package; see
+ * SYNCING.md in the repository root.</p>
  */
 public final class SponsorBlockProtocolClient {
 
