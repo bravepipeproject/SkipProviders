@@ -1,0 +1,33 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+dependencies {
+    api project(':common')
+    implementation libs.newpipe.nanojson
+
+    testImplementation platform(libs.junit.bom)
+    testImplementation libs.junit.jupiter.api
+    testRuntimeOnly libs.junit.platform.launcher
+    testRuntimeOnly libs.junit.jupiter.engine
+    testImplementation libs.junit.jupiter.params
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            artifactId = 'segments'
+            from components.java
+        }
+    }
+}
+
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+test {
+    useJUnitPlatform()
+}
