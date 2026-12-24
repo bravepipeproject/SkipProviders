@@ -35,8 +35,9 @@ public interface Fetcher {
     /**
      * GET with additional headers, for providers that require them (for
      * example bsbsb.top requires an {@code Origin} header). The default
-     * implementation ignores {@code headers} and delegates to
-     * {@link #get(String)}; hosts serving such providers must override
+     * implementation throws {@link UnsupportedOperationException}: silently
+     * dropping headers would make header-requiring providers fail with
+     * confusing server errors. Hosts serving such providers must override
      * this method to actually send them. {@code headers} may be null, in
      * which case implementations should behave like {@link #get(String)}.
      *
@@ -47,7 +48,8 @@ public interface Fetcher {
      */
     default String get(final String url, final Map<String, String> headers)
             throws IOException {
-        return get(url);
+        throw new UnsupportedOperationException(
+                "Fetcher does not support custom headers; override get(String, Map)");
     }
 
     /**
@@ -60,6 +62,7 @@ public interface Fetcher {
      */
     default String post(final String url, final Map<String, String> headers)
             throws IOException {
-        return post(url);
+        throw new UnsupportedOperationException(
+                "Fetcher does not support custom headers; override post(String, Map)");
     }
 }
