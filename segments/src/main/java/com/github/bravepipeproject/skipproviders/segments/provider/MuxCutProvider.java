@@ -27,8 +27,13 @@ import java.util.List;
  * <ul>
  *   <li>Lookup is {@code GET segment-sets?platform=rumble&q={videoId}} —
  *       note that an {@code externalId} query parameter is ignored by the
- *       API, and {@code q} is a fuzzy search, so results are filtered to
- *       exact {@code externalId} matches client-side.</li>
+ *       API, and {@code q} is a fuzzy search, so results are filtered
+ *       client-side: an exact {@code externalId} match wins, falling back
+ *       to a {@code sourceUrl} slug / {@code embedUrl} match. The fallback
+ *       matters because hosts do not all identify a Rumble video the same
+ *       way: MegaCut stores the embed id as {@code externalId}
+ *       ({@code v7i3y10}), while a host may pass the watch-page slug id
+ *       parsed from the URL ({@code v7kaayi}).</li>
  *   <li>Only {@code status == "approved"} sets are used (the list endpoint
  *       currently appears to return approved sets only even without a
  *       status parameter, but filtering defensively costs nothing).</li>
@@ -67,6 +72,8 @@ public final class MuxCutProvider implements SkipProvider {
 
     private static final String KEY_ID = "id";
     private static final String KEY_EXTERNAL_ID = "externalId";
+    private static final String KEY_SOURCE_URL = "sourceUrl";
+    private static final String KEY_EMBED_URL = "embedUrl";
     private static final String KEY_STATUS = "status";
     private static final String KEY_VARIANT = "variant";
     private static final String KEY_SEGMENTS = "segments";
@@ -182,12 +189,18 @@ public final class MuxCutProvider implements SkipProvider {
     private static JsonObject chooseSet(final JsonArray sets, final String videoId) {
         JsonObject best = null;
         long bestVariant = Long.MAX_VALUE;
+        int bestRank = Integer.MAX_VALUE;
         for (final Object entry : sets) {
             if (!(entry instanceof JsonObject)) {
                 continue;
             }
             final JsonObject candidate = (JsonObject) entry;
-            if (!videoId.equals(candidate.getString(KEY_EXTERNAL_ID))) {
+            final int rank;
+            if (videoId.equals(candidate.getString(KEY_EXTERNAL_ID))) {
+                rank = 0;
+            } else if (matchesBySourceUrl(candidate, videoId)) {
+                rank = 1;
+            } else {
                 continue;
             }
             final String status = candidate.getString(KEY_STATUS);
@@ -195,12 +208,35 @@ public final class MuxCutProvider implements SkipProvider {
                 continue;
             }
             final long variant = longOrDefault(candidate, KEY_VARIANT, DEFAULT_VARIANT);
-            if (variant < bestVariant) {
+            if (rank < bestRank || (rank == bestRank && variant < bestVariant)) {
                 best = candidate;
+                bestRank = rank;
                 bestVariant = variant;
             }
         }
         return best;
+    }
+
+    /**
+     * A set also matches when the host identified the video by its
+     * watch-page slug id rather than MegaCut's embed-id {@code externalId}:
+     * the slug is the first path segment of {@code sourceUrl}
+     * ({@code https://rumble.com/{slugId}-{title}.html}), and the embed id
+     * appears in {@code embedUrl} ({@code https://rumble.com/embed/{id}/}).
+     */
+    private static boolean matchesBySourceUrl(final JsonObject candidate,
+                                              final String videoId) {
+        final String sourceUrl = candidate.getString(KEY_SOURCE_URL);
+        if (sourceUrl != null) {
+            final String fileName = sourceUrl.substring(sourceUrl.lastIndexOf('/') + 1);
+            if (fileName.equals(videoId)
+                    || fileName.startsWith(videoId + "-")
+                    || fileName.startsWith(videoId + ".")) {
+                return true;
+            }
+        }
+        final String embedUrl = candidate.getString(KEY_EMBED_URL);
+        return embedUrl != null && embedUrl.contains("/embed/" + videoId + "/");
     }
 
     private String getWithRetry(final Fetcher fetcher, final String url) throws IOException {

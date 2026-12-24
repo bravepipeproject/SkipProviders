@@ -115,6 +115,65 @@ class MuxCutProviderTest {
         assertTrue(sleeper.delays.isEmpty());
     }
 
+    // MegaCut stores the Rumble embed id as externalId, but hosts may pass
+    // the watch-page slug id (e.g. from the URL path). The set must still
+    // be found via its sourceUrl slug.
+    private static final String SLUG_LIST_RESPONSE =
+            "["
+            + "{\"id\":\"set-slug\",\"externalId\":\"v7i3y10\""
+            + ",\"status\":\"approved\",\"variant\":1"
+            + ",\"sourceUrl\":\"https://rumble.com/v7kaayi-the-audience.html\""
+            + ",\"embedUrl\":\"https://rumble.com/embed/v7i3y10/\"}"
+            + ",{\"id\":\"set-other\",\"externalId\":\"OTHER\""
+            + ",\"status\":\"approved\",\"variant\":1}"
+            + "]";
+
+    private static final String SLUG_DETAIL_RESPONSE =
+            "{\"id\":\"set-slug\",\"segments\":["
+            + "{\"start\":240.7,\"end\":335.3,\"category\":\"sponsor\"}"
+            + "]}";
+
+    @Test
+    void fetchMatchesBySourceUrlSlugWhenExternalIdDiffers() throws Exception {
+        final FakeFetcher fetcher = new FakeFetcher(
+                SLUG_LIST_RESPONSE, SLUG_DETAIL_RESPONSE);
+        final MuxCutProvider provider = new MuxCutProvider(new RecordingSleeper());
+
+        final VideoSegment[] segments = provider.fetch(
+                SERVICE_ID, "v7kaayi", settings(), fetcher);
+
+        assertEquals(1, segments.length);
+        assertEquals("set-slug-0", segments[0].uuid);
+        assertEquals(SegmentCategory.SPONSOR, segments[0].category);
+        assertEquals(MuxCutProvider.DEFAULT_API_URL + "segment-sets/set-slug",
+                fetcher.urls.get(1));
+    }
+
+    @Test
+    void fetchPrefersExactExternalIdOverSlugMatch() throws Exception {
+        final String listResponse =
+                "["
+                + "{\"id\":\"set-slug\",\"externalId\":\"EMBED1\""
+                + ",\"status\":\"approved\",\"variant\":1"
+                + ",\"sourceUrl\":\"https://rumble.com/" + VIDEO_ID + "-title.html\"},"
+                + "{\"id\":\"set-exact\",\"externalId\":\"" + VIDEO_ID + "\""
+                + ",\"status\":\"approved\",\"variant\":2}"
+                + "]";
+        final String detailResponse =
+                "{\"id\":\"set-exact\",\"segments\":["
+                + "{\"start\":1,\"end\":2,\"category\":\"sponsor\"}]}";
+        final FakeFetcher fetcher = new FakeFetcher(listResponse, detailResponse);
+        final MuxCutProvider provider = new MuxCutProvider(new RecordingSleeper());
+
+        final VideoSegment[] segments = provider.fetch(
+                SERVICE_ID, VIDEO_ID, settings(), fetcher);
+
+        assertEquals(1, segments.length);
+        assertEquals("set-exact-0", segments[0].uuid);
+        assertEquals(MuxCutProvider.DEFAULT_API_URL + "segment-sets/set-exact",
+                fetcher.urls.get(1));
+    }
+
     @Test
     void fetchRetriesTransientFailures() throws Exception {
         final FakeFetcher fetcher = new FakeFetcher(
