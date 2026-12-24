@@ -50,12 +50,54 @@ import java.util.List;
  * <p>Submission and voting are not implemented: the submit endpoint shape
  * ({@code POST segment-sets}) has not been confirmed with the MuxCut
  * maintainer yet, and no voting endpoint is known.</p>
+ *
+ * <p>Requests are retried a few times with pauses in between: the hosted
+ * instance runs on a free tier that sleeps when idle, so cold-start
+ * requests commonly fail transiently (502/503) before succeeding.</p>
  */
 public final class MuxCutProvider implements SkipProvider {
 
     public static final String DEFAULT_API_URL = "https://megacut-web.onrender.com/api/";
 
     private static final String PLATFORM_VALUE = "rumble";
+
+    private static final String PATH_SEGMENT_SETS = "segment-sets";
+    private static final String QUERY_PLATFORM = "platform";
+    private static final String QUERY_SEARCH = "q";
+
+    private static final String KEY_ID = "id";
+    private static final String KEY_EXTERNAL_ID = "externalId";
+    private static final String KEY_STATUS = "status";
+    private static final String KEY_VARIANT = "variant";
+    private static final String KEY_SEGMENTS = "segments";
+    private static final String KEY_CATEGORY = "category";
+    private static final String KEY_START = "start";
+    private static final String KEY_END = "end";
+
+    private static final String STATUS_APPROVED = "approved";
+
+    private static final int MAX_ATTEMPTS = 3;
+    private static final long RETRY_DELAY_MS = 5_000L;
+    private static final long DEFAULT_VARIANT = 1L;
+    private static final double MILLIS_PER_SECOND = 1000.0;
+
+    /**
+     * Pause between retry attempts. Seam for tests so retry behavior can
+     * be verified without real delays.
+     */
+    interface Sleeper {
+        void sleep(long millis) throws InterruptedException;
+    }
+
+    private final Sleeper sleeper;
+
+    public MuxCutProvider() {
+        this(Thread::sleep);
+    }
+
+    MuxCutProvider(final Sleeper sleeper) {
+        this.sleeper = sleeper;
+    }
 
     @Override
     public String platform() {
@@ -78,13 +120,14 @@ public final class MuxCutProvider implements SkipProvider {
         }
 
         final String cleanVideoId = videoId.split("\\?")[0];
-        final String baseUrl = normalizedBaseUrl(settings.apiUrl);
+        final String baseUrl = Utils.normalizeBaseUrl(settings.apiUrl, DEFAULT_API_URL);
 
         final JsonArray sets;
         try {
-            final String listUrl = baseUrl + "segment-sets?platform=" + PLATFORM_VALUE
-                    + "&q=" + Utils.encodeUrlUtf8(cleanVideoId);
-            sets = JsonParser.array().from(fetcher.get(listUrl));
+            final String listUrl = baseUrl + PATH_SEGMENT_SETS + "?" + QUERY_PLATFORM + "="
+                    + PLATFORM_VALUE + "&" + QUERY_SEARCH + "="
+                    + Utils.encodeUrlUtf8(cleanVideoId);
+            sets = JsonParser.array().from(getWithRetry(fetcher, listUrl));
         } catch (IOException | JsonParserException e) {
             return new VideoSegment[0];
         }
@@ -96,14 +139,14 @@ public final class MuxCutProvider implements SkipProvider {
 
         JsonArray segmentArray = segmentsOf(chosen);
         if (segmentArray == null) {
-            final String setId = chosen.getString("id");
+            final String setId = chosen.getString(KEY_ID);
             if (setId == null) {
                 return new VideoSegment[0];
             }
             try {
-                final String detailUrl = baseUrl + "segment-sets/"
+                final String detailUrl = baseUrl + PATH_SEGMENT_SETS + "/"
                         + Utils.encodeUrlUtf8(setId);
-                final JsonObject detail = JsonParser.object().from(fetcher.get(detailUrl));
+                final JsonObject detail = JsonParser.object().from(getWithRetry(fetcher, detailUrl));
                 segmentArray = segmentsOf(detail);
             } catch (IOException | JsonParserException e) {
                 return new VideoSegment[0];
@@ -113,7 +156,7 @@ public final class MuxCutProvider implements SkipProvider {
             }
         }
 
-        final String setId = chosen.getString("id");
+        final String setId = chosen.getString(KEY_ID);
         final ArrayList<VideoSegment> result = new ArrayList<>();
         for (int i = 0; i < segmentArray.size(); i++) {
             final Object entry = segmentArray.get(i);
@@ -125,8 +168,8 @@ public final class MuxCutProvider implements SkipProvider {
             if (category == null || !isEnabled(category, settings)) {
                 continue;
             }
-            final double startTime = numberOrZero(segmentObject, "start") * 1000;
-            final double endTime = numberOrZero(segmentObject, "end") * 1000;
+            final double startTime = numberOrZero(segmentObject, KEY_START) * MILLIS_PER_SECOND;
+            final double endTime = numberOrZero(segmentObject, KEY_END) * MILLIS_PER_SECOND;
             final SegmentAction action = category == SegmentCategory.HIGHLIGHT
                     ? SegmentAction.POI : SegmentAction.SKIP;
             result.add(new VideoSegment(
@@ -144,14 +187,14 @@ public final class MuxCutProvider implements SkipProvider {
                 continue;
             }
             final JsonObject candidate = (JsonObject) entry;
-            if (!videoId.equals(candidate.getString("externalId"))) {
+            if (!videoId.equals(candidate.getString(KEY_EXTERNAL_ID))) {
                 continue;
             }
-            final String status = candidate.getString("status");
-            if (status != null && !"approved".equals(status)) {
+            final String status = candidate.getString(KEY_STATUS);
+            if (status != null && !STATUS_APPROVED.equals(status)) {
                 continue;
             }
-            final long variant = longOrDefault(candidate, "variant", 1L);
+            final long variant = longOrDefault(candidate, KEY_VARIANT, DEFAULT_VARIANT);
             if (variant < bestVariant) {
                 best = candidate;
                 bestVariant = variant;
@@ -160,13 +203,33 @@ public final class MuxCutProvider implements SkipProvider {
         return best;
     }
 
+    private String getWithRetry(final Fetcher fetcher, final String url) throws IOException {
+        IOException lastFailure = null;
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            try {
+                return fetcher.get(url);
+            } catch (final IOException e) {
+                lastFailure = e;
+                if (attempt < MAX_ATTEMPTS) {
+                    try {
+                        sleeper.sleep(RETRY_DELAY_MS);
+                    } catch (final InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("Interrupted while retrying " + url, interrupted);
+                    }
+                }
+            }
+        }
+        throw lastFailure;
+    }
+
     private static JsonArray segmentsOf(final JsonObject object) {
-        final Object segments = object.get("segments");
+        final Object segments = object.get(KEY_SEGMENTS);
         return segments instanceof JsonArray ? (JsonArray) segments : null;
     }
 
     private static SegmentCategory categoryOrNull(final JsonObject segmentObject) {
-        final String category = segmentObject.getString("category");
+        final String category = segmentObject.getString(KEY_CATEGORY);
         if (category == null) {
             return null;
         }
@@ -203,11 +266,6 @@ public final class MuxCutProvider implements SkipProvider {
             default:
                 return false;
         }
-    }
-
-    private static String normalizedBaseUrl(final String apiUrl) {
-        final String base = apiUrl == null || apiUrl.isEmpty() ? DEFAULT_API_URL : apiUrl;
-        return base.endsWith("/") ? base : base + "/";
     }
 
     private static double numberOrZero(final JsonObject object, final String key) {

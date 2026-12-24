@@ -1,0 +1,148 @@
+package com.github.bravepipeproject.skipproviders.segments.provider;
+
+import com.github.bravepipeproject.skipproviders.common.Fetcher;
+import com.github.bravepipeproject.skipproviders.segments.SegmentAction;
+import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
+import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
+import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Queue;
+
+import org.junit.jupiter.api.Test;
+
+class MuxCutProviderTest {
+
+    private static final int SERVICE_ID = 6;
+    private static final String VIDEO_ID = "VIDEO1";
+
+    private static final String LIST_RESPONSE =
+            "["
+            + "{\"id\":\"set-pending\",\"externalId\":\"" + VIDEO_ID
+            + "\",\"status\":\"pending\",\"variant\":1},"
+            + "{\"id\":\"set-v2\",\"externalId\":\"" + VIDEO_ID
+            + "\",\"status\":\"approved\",\"variant\":2},"
+            + "{\"id\":\"set-v1\",\"externalId\":\"" + VIDEO_ID
+            + "\",\"status\":\"approved\",\"variant\":1},"
+            + "{\"id\":\"set-other\",\"externalId\":\"OTHER\""
+            + ",\"status\":\"approved\",\"variant\":1}"
+            + "]";
+
+    private static final String DETAIL_RESPONSE =
+            "{\"id\":\"set-v1\",\"segments\":["
+            + "{\"start\":1.5,\"end\":4.0,\"category\":\"sponsor\"},"
+            + "{\"start\":10,\"end\":12,\"category\":\"poi_highlight\"},"
+            + "{\"start\":20,\"end\":22,\"category\":\"unknown_category\"},"
+            + "{\"start\":30,\"end\":32,\"category\":\"intro\"}"
+            + "]}";
+
+    private static final class FakeFetcher implements Fetcher {
+        final List<String> urls = new ArrayList<>();
+        private final Queue<Object> outcomes = new ArrayDeque<>();
+
+        FakeFetcher(final Object... outcomes) {
+            this.outcomes.addAll(Arrays.asList(outcomes));
+        }
+
+        @Override
+        public String get(final String url) throws IOException {
+            urls.add(url);
+            final Object outcome = outcomes.poll();
+            if (outcome instanceof IOException) {
+                throw (IOException) outcome;
+            }
+            return (String) outcome;
+        }
+
+        @Override
+        public String post(final String url) {
+            return "{}";
+        }
+    }
+
+    private static final class RecordingSleeper implements MuxCutProvider.Sleeper {
+        final List<Long> delays = new ArrayList<>();
+
+        @Override
+        public void sleep(final long millis) {
+            delays.add(millis);
+        }
+    }
+
+    private static SegmentApiSettings settings() {
+        final SegmentApiSettings settings = new SegmentApiSettings();
+        settings.includeSponsorCategory = true;
+        settings.includeHighlightCategory = true;
+        return settings;
+    }
+
+    @Test
+    void fetchChoosesLowestApprovedVariantAndMapsSegments() throws Exception {
+        final FakeFetcher fetcher = new FakeFetcher(LIST_RESPONSE, DETAIL_RESPONSE);
+        final RecordingSleeper sleeper = new RecordingSleeper();
+        final MuxCutProvider provider = new MuxCutProvider(sleeper);
+
+        final VideoSegment[] segments = provider.fetch(
+                SERVICE_ID, VIDEO_ID, settings(), fetcher);
+
+        assertEquals(2, segments.length);
+        assertEquals("set-v1-0", segments[0].uuid);
+        assertEquals(SegmentCategory.SPONSOR, segments[0].category);
+        assertEquals(SegmentAction.SKIP, segments[0].action);
+        assertEquals(1500.0, segments[0].startTime);
+        assertEquals(4000.0, segments[0].endTime);
+        assertEquals(SERVICE_ID, segments[0].serviceId);
+        assertEquals("set-v1-1", segments[1].uuid);
+        assertEquals(SegmentCategory.HIGHLIGHT, segments[1].category);
+        assertEquals(SegmentAction.POI, segments[1].action);
+        assertEquals(10000.0, segments[1].startTime);
+        // VideoSegment widens highlights to a 1s window.
+        assertEquals(11000.0, segments[1].endTime);
+
+        assertEquals(2, fetcher.urls.size());
+        assertTrue(fetcher.urls.get(0).startsWith(
+                MuxCutProvider.DEFAULT_API_URL + "segment-sets?platform=rumble&q="),
+                fetcher.urls.get(0));
+        assertEquals(MuxCutProvider.DEFAULT_API_URL + "segment-sets/set-v1",
+                fetcher.urls.get(1));
+        assertTrue(sleeper.delays.isEmpty());
+    }
+
+    @Test
+    void fetchRetriesTransientFailures() throws Exception {
+        final FakeFetcher fetcher = new FakeFetcher(
+                new IOException("cold start"), new IOException("cold start"),
+                LIST_RESPONSE, DETAIL_RESPONSE);
+        final RecordingSleeper sleeper = new RecordingSleeper();
+        final MuxCutProvider provider = new MuxCutProvider(sleeper);
+
+        final VideoSegment[] segments = provider.fetch(
+                SERVICE_ID, VIDEO_ID, settings(), fetcher);
+
+        assertEquals(2, segments.length);
+        assertEquals(4, fetcher.urls.size());
+        assertEquals(Arrays.asList(5000L, 5000L), sleeper.delays);
+    }
+
+    @Test
+    void fetchReturnsEmptyAfterRetriesExhausted() throws Exception {
+        final FakeFetcher fetcher = new FakeFetcher(
+                new IOException("down"), new IOException("down"), new IOException("down"));
+        final RecordingSleeper sleeper = new RecordingSleeper();
+        final MuxCutProvider provider = new MuxCutProvider(sleeper);
+
+        final VideoSegment[] segments = provider.fetch(
+                SERVICE_ID, VIDEO_ID, settings(), fetcher);
+
+        assertEquals(0, segments.length);
+        assertEquals(3, fetcher.urls.size());
+        assertEquals(Arrays.asList(5000L, 5000L), sleeper.delays);
+    }
+}

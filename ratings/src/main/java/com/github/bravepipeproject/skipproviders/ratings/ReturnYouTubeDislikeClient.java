@@ -1,6 +1,7 @@
 package com.github.bravepipeproject.skipproviders.ratings;
 
 import com.github.bravepipeproject.skipproviders.common.Fetcher;
+import com.github.bravepipeproject.skipproviders.common.internal.BaseUrls;
 
 import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
@@ -102,7 +103,6 @@ public final class ReturnYouTubeDislikeClient {
     private static String normalizedBaseUrl(
             final ReturnYouTubeDislikeApiSettings settings) {
         final String apiUrl = settings == null ? null : settings.apiUrl;
-        final String base = apiUrl == null || apiUrl.isEmpty() ? DEFAULT_API_URL : apiUrl;
-        return base.endsWith("/") ? base : base + "/";
+        return BaseUrls.normalizeBaseUrl(apiUrl, DEFAULT_API_URL);
     }
 }
