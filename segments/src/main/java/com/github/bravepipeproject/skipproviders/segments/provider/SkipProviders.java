@@ -37,8 +37,10 @@ import java.util.concurrent.CountDownLatch;
  * own IDs — for example BravePipe registers MuxCut under
  * {@code ServiceList.Rumble.getServiceId()}. The {@code SERVICE_ID_*}
  * constants merely document the assignments used by the forks those
- * services came from. Hosts without extractor service IDs can still use
- * the platform-key overloads.</p>
+ * services came from. Registration always goes through
+ * {@link #registerServiceId(int, SkipProvider)}; hosts without a real
+ * extractor service ID can pass any stable non-colliding integer.
+ * The platform-key lookup/fetch overloads remain for reading.</p>
  */
 public final class SkipProviders {
 
@@ -80,7 +82,7 @@ public final class SkipProviders {
     private SkipProviders() {
     }
 
-    public static void register(final SkipProvider provider) {
+    private static void register(final SkipProvider provider) {
         PROVIDERS.put(provider.platform(), provider);
     }
 
