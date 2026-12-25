@@ -21,9 +21,10 @@ import java.io.IOException;
 public interface SkipProvider {
 
     /**
-     * @return the platform key clients use to select this provider
-     *         (for example {@code "youtube"} or {@code "rumble"}); see the
-     *         {@code PLATFORM_*} constants on {@link SkipProviders}
+     * @return provider identity string (for example {@code "youtube"} or
+     *         {@code "rumble"}), used as metadata in cache keys and
+     *         diagnostics; see the {@code PLATFORM_*} constants on
+     *         {@link SkipProviders}. Routing itself is by service ID.
      */
     String platform();
 

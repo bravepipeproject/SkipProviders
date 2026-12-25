@@ -21,7 +21,7 @@ public final class SegmentFetchResult implements Serializable {
         SUCCESS,
         /** Fetch skipped: settings null, no category enabled, or no API URL. */
         DISABLED,
-        /** No provider is registered for the service/platform. */
+        /** No provider is registered for the service ID. */
         UNSUPPORTED_SERVICE,
         /** Attempted and failed (transport, parse, malformed response, interrupt). */
         FAILED

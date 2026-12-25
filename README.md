@@ -179,9 +179,9 @@ a user-supplied URL in settings always wins.
   `SUCCESS` results are cached; in-flight coalescing only runs while a cache
   is installed; `clearCache()` does not cancel an in-flight request.
 - **Global configuration**: `SkipProviders` registry and cache/policy are
-  static process-wide; registration is only via
-  `registerServiceId(serviceId, provider)`. Platform-key overloads remain as
-  secondary API for hosts without extractor service IDs.
+  static process-wide; routing/registration is only by extractor service ID
+  via `registerServiceId(serviceId, provider)` (hosts without extractor IDs
+  pick a stable unique integer). Platform strings are provider metadata only.
 
 ## License
 

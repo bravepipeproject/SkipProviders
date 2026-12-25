@@ -16,12 +16,12 @@ import java.util.concurrent.CountDownLatch;
 /**
  * Registry and facade for {@link SkipProvider}s.
  *
- * <p><b>Primary consumption is by extractor service ID:</b> hosts pass the
+ * <p><b>Consumption is by extractor service ID:</b> hosts pass the
  * integer service ID they already have (for example
  * {@code StreamInfo.getServiceId()} in BravePipe) to
  * {@link #getSegmentsResult(int, String, SegmentApiSettings, Fetcher)}
  * and never need to know which backend serves which service, let alone its
- * platform key, endpoint shape, or response format. Unknown service IDs
+ * platform identity, endpoint shape, or response format. Unknown service IDs
  * report {@link SegmentFetchResult.Status#UNSUPPORTED_SERVICE} — the
  * equivalent of PipePipeExtractor's missing-capability gate.</p>
  *
@@ -40,7 +40,8 @@ import java.util.concurrent.CountDownLatch;
  * services came from. Registration always goes through
  * {@link #registerServiceId(int, SkipProvider)}; hosts without a real
  * extractor service ID can pass any stable non-colliding integer.
- * The platform-key lookup/fetch overloads remain for reading.</p>
+ * Service IDs are the only routing key; {@code PLATFORM_*} constants are
+ * provider identity metadata (used in cache keys/diagnostics).</p>
  */
 public final class SkipProviders {
 
@@ -62,8 +63,6 @@ public final class SkipProviders {
      */
     public static final int SERVICE_ID_BILIBILI = 5;
 
-    private static final ConcurrentMap<String, SkipProvider> PROVIDERS =
-            new ConcurrentHashMap<>();
     private static final ConcurrentMap<Integer, SkipProvider> PROVIDERS_BY_SERVICE_ID =
             new ConcurrentHashMap<>();
 
@@ -82,28 +81,15 @@ public final class SkipProviders {
     private SkipProviders() {
     }
 
-    private static void register(final SkipProvider provider) {
-        PROVIDERS.put(provider.platform(), provider);
-    }
-
     /**
      * Registers (or replaces) the provider serving one extractor service
-     * ID, and also makes it discoverable by its platform key. This is
-     * the host-wiring step for every service except YouTube (the only
-     * auto-registered mapping): hosts call it once at startup with their
-     * fork's own service IDs.
+     * ID. This is the only registration path and the host-wiring step for
+     * every service except YouTube (the only auto-registered mapping):
+     * hosts call it once at startup with their fork's own service IDs.
      */
     public static void registerServiceId(final int serviceId,
                                          final SkipProvider provider) {
         PROVIDERS_BY_SERVICE_ID.put(serviceId, provider);
-        register(provider);
-    }
-
-    /**
-     * @return the provider registered for the platform, or {@code null}
-     */
-    public static SkipProvider getProvider(final String platform) {
-        return platform == null ? null : PROVIDERS.get(platform);
     }
 
     /**
@@ -134,19 +120,6 @@ public final class SkipProviders {
     }
 
     /**
-     * Platform-key variant of {@link #effectiveApiUrl(int,
-     * SegmentApiSettings)} for hosts without extractor service IDs.
-     */
-    public static String effectiveApiUrl(final String platform,
-                                         final SegmentApiSettings settings) {
-        final SkipProvider provider = getProvider(platform);
-        if (provider != null) {
-            return provider.effectiveApiUrl(settings);
-        }
-        return settings == null ? null : settings.apiUrl;
-    }
-
-    /**
      * Fetches segments for one video, routed by extractor service ID,
      * reporting the outcome in a {@link SegmentFetchResult}: success
      * (possibly with zero segments), disabled settings, unsupported
@@ -158,25 +131,6 @@ public final class SkipProviders {
             final SegmentApiSettings settings,
             final Fetcher fetcher) {
         final SkipProvider provider = getProvider(serviceId);
-        if (provider == null) {
-            return SegmentFetchResult.unsupportedService();
-        }
-        return fetchResult(provider, serviceId, videoId, settings, fetcher);
-    }
-
-    /**
-     * Platform-key variant of {@link #getSegmentsResult(int, String,
-     * SegmentApiSettings, Fetcher)} for hosts without extractor
-     * service IDs. The given {@code serviceId} is only stamped onto the
-     * returned segments.
-     */
-    public static SegmentFetchResult getSegmentsResult(
-            final String platform,
-            final int serviceId,
-            final String videoId,
-            final SegmentApiSettings settings,
-            final Fetcher fetcher) {
-        final SkipProvider provider = getProvider(platform);
         if (provider == null) {
             return SegmentFetchResult.unsupportedService();
         }

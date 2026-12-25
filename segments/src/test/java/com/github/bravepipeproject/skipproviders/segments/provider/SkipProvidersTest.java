@@ -192,13 +192,13 @@ class SkipProvidersTest {
     void effectiveApiUrlFallsBackToProviderDefaults() {
         assertEquals(SponsorBlockServerProvider.DEFAULT_API_URL,
                 SkipProviders.effectiveApiUrl(
-                        SkipProviders.PLATFORM_YOUTUBE, null));
+                        SkipProviders.SERVICE_ID_YOUTUBE, null));
         assertEquals(MuxCutProvider.DEFAULT_API_URL,
                 SkipProviders.effectiveApiUrl(
-                        SkipProviders.PLATFORM_RUMBLE, new SegmentApiSettings()));
+                        SkipProviders.SERVICE_ID_RUMBLE, new SegmentApiSettings()));
         assertEquals(BilibiliProvider.DEFAULT_API_URL,
                 SkipProviders.effectiveApiUrl(
-                        SkipProviders.PLATFORM_BILIBILI, null));
+                        SkipProviders.SERVICE_ID_BILIBILI, null));
     }
 
     @Test
@@ -208,21 +208,10 @@ class SkipProvidersTest {
 
         assertEquals("https://example.invalid/api/",
                 SkipProviders.effectiveApiUrl(
-                        SkipProviders.PLATFORM_YOUTUBE, settings));
-        // Unknown platform: no provider default, settings value passes through.
+                        SkipProviders.SERVICE_ID_YOUTUBE, settings));
+        // Unknown service: settings value passes through, else null.
         assertEquals("https://example.invalid/api/",
-                SkipProviders.effectiveApiUrl("peertube", settings));
-        assertEquals(null, SkipProviders.effectiveApiUrl("peertube", null));
-    }
-
-    @Test
-    void effectiveApiUrlByServiceId() {
-        assertEquals(SponsorBlockServerProvider.DEFAULT_API_URL,
-                SkipProviders.effectiveApiUrl(SkipProviders.SERVICE_ID_YOUTUBE, null));
-        assertEquals(MuxCutProvider.DEFAULT_API_URL,
-                SkipProviders.effectiveApiUrl(
-                        SkipProviders.SERVICE_ID_RUMBLE, new SegmentApiSettings()));
-        // Unknown service ID: settings value passes through, else null.
+                SkipProviders.effectiveApiUrl(999, settings));
         assertEquals(null, SkipProviders.effectiveApiUrl(999, null));
     }
 
@@ -230,14 +219,10 @@ class SkipProvidersTest {
     void getSegmentsResultReportsUnsupportedServiceWithoutFetching() {
         final RecordingFetcher fetcher = new RecordingFetcher();
 
-        final SegmentFetchResult byId = SkipProviders.getSegmentsResult(
+        final SegmentFetchResult result = SkipProviders.getSegmentsResult(
                 999, VIDEO_ID, muxCutSettings(), fetcher);
-        assertEquals(SegmentFetchResult.Status.UNSUPPORTED_SERVICE, byId.status);
-        assertEquals(0, byId.segments.length);
-
-        final SegmentFetchResult byPlatform = SkipProviders.getSegmentsResult(
-                "peertube", SERVICE_ID, VIDEO_ID, muxCutSettings(), fetcher);
-        assertEquals(SegmentFetchResult.Status.UNSUPPORTED_SERVICE, byPlatform.status);
+        assertEquals(SegmentFetchResult.Status.UNSUPPORTED_SERVICE, result.status);
+        assertEquals(0, result.segments.length);
         assertTrue(fetcher.getUrls.isEmpty());
     }
 
@@ -303,7 +288,7 @@ class SkipProvidersTest {
 
         assertEquals("https://example.invalid/api/",
                 SkipProviders.effectiveApiUrl(
-                        SkipProviders.PLATFORM_YOUTUBE, settings));
+                        SkipProviders.SERVICE_ID_YOUTUBE, settings));
 
         SkipProviders.getSegmentsResult(
                 SkipProviders.SERVICE_ID_YOUTUBE, VIDEO_ID, settings, fetcher);
@@ -326,15 +311,4 @@ class SkipProvidersTest {
         assertTrue(fetcher.getUrls.isEmpty());
     }
 
-    @Test
-    void unknownPlatformReportsUnsupportedWithoutFetching() {
-        final RecordingFetcher fetcher = new RecordingFetcher();
-
-        final SegmentFetchResult result = SkipProviders.getSegmentsResult(
-                "peertube", SERVICE_ID, VIDEO_ID, muxCutSettings(), fetcher);
-
-        assertEquals(SegmentFetchResult.Status.UNSUPPORTED_SERVICE, result.status);
-        assertEquals(0, result.segments.length);
-        assertTrue(fetcher.getUrls.isEmpty());
-    }
 }
