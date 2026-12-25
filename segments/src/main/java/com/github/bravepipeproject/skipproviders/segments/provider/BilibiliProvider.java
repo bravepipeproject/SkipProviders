@@ -4,6 +4,7 @@ import com.github.bravepipeproject.skipproviders.common.Fetcher;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.SponsorBlockProtocolClient;
 import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
+import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
 
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
@@ -25,8 +26,9 @@ import java.util.Map;
  *   <li>It requires an {@code Origin} header (PipePipe sent
  *       {@code Origin: PipePipe}; this provider sends
  *       {@code Origin: SkipProviders}). Hosts whose
- *       {@link Fetcher} ignores headers (the default methods on the
- *       interface) will not work against bsbsb.top.</li>
+ *       {@link Fetcher} does not override the header overloads (the
+ *       default methods on the interface throw) will not work against
+ *       bsbsb.top.</li>
  * </ul>
  *
  * <p><b>Availability:</b> as of 2026‑12‑21 bsbsb.top answers segment API
@@ -60,7 +62,8 @@ public final class BilibiliProvider implements SkipProvider {
                                        final Fetcher fetcher)
             throws UnsupportedEncodingException {
         return SponsorBlockProtocolClient.getSegments(
-                serviceId, videoId, withDefaultApiUrl(settings), fetcher, false, HEADERS);
+                serviceId, videoId, Utils.withDefaultApiUrl(settings, DEFAULT_API_URL),
+                fetcher, false, HEADERS);
     }
 
     @Override
@@ -68,7 +71,8 @@ public final class BilibiliProvider implements SkipProvider {
                                 final VideoSegment segment,
                                 final SegmentApiSettings settings,
                                 final Fetcher fetcher) throws IOException {
-        final SegmentApiSettings effective = withDefaultApiUrl(settings);
+        final SegmentApiSettings effective =
+                Utils.withDefaultApiUrl(settings, DEFAULT_API_URL);
         return SponsorBlockProtocolClient.submitVideoSegment(
                 videoId, segment, effective.apiUrl, effective.userId, fetcher, false, HEADERS);
     }
@@ -78,30 +82,9 @@ public final class BilibiliProvider implements SkipProvider {
                               final int vote,
                               final SegmentApiSettings settings,
                               final Fetcher fetcher) throws IOException {
-        final SegmentApiSettings effective = withDefaultApiUrl(settings);
+        final SegmentApiSettings effective =
+                Utils.withDefaultApiUrl(settings, DEFAULT_API_URL);
         return SponsorBlockProtocolClient.submitVideoSegmentVote(
                 uuid, effective.apiUrl, vote, effective.userId, fetcher, HEADERS);
-    }
-
-    private static SegmentApiSettings withDefaultApiUrl(
-            final SegmentApiSettings settings) {
-        if (settings == null
-                || settings.apiUrl != null && !settings.apiUrl.isEmpty()) {
-            return settings;
-        }
-        final SegmentApiSettings copy = new SegmentApiSettings();
-        copy.apiUrl = DEFAULT_API_URL;
-        copy.userId = settings.userId;
-        copy.includeSponsorCategory = settings.includeSponsorCategory;
-        copy.includeIntroCategory = settings.includeIntroCategory;
-        copy.includeOutroCategory = settings.includeOutroCategory;
-        copy.includeInteractionCategory = settings.includeInteractionCategory;
-        copy.includeHighlightCategory = settings.includeHighlightCategory;
-        copy.includeSelfPromoCategory = settings.includeSelfPromoCategory;
-        copy.includeMusicCategory = settings.includeMusicCategory;
-        copy.includePreviewCategory = settings.includePreviewCategory;
-        copy.includeFillerCategory = settings.includeFillerCategory;
-        copy.includeHookCategory = settings.includeHookCategory;
-        return copy;
     }
 }

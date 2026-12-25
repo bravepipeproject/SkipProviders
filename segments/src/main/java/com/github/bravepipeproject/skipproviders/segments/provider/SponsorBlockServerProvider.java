@@ -4,6 +4,7 @@ import com.github.bravepipeproject.skipproviders.common.Fetcher;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.SponsorBlockProtocolClient;
 import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
+import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
 
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
@@ -34,7 +35,7 @@ public final class SponsorBlockServerProvider implements SkipProvider {
                                        final Fetcher fetcher)
             throws UnsupportedEncodingException {
         return SponsorBlockProtocolClient.getSegments(
-                serviceId, videoId, withDefaultApiUrl(settings), fetcher);
+                serviceId, videoId, Utils.withDefaultApiUrl(settings, DEFAULT_API_URL), fetcher);
     }
 
     @Override
@@ -42,7 +43,8 @@ public final class SponsorBlockServerProvider implements SkipProvider {
                                 final VideoSegment segment,
                                 final SegmentApiSettings settings,
                                 final Fetcher fetcher) throws IOException {
-        final SegmentApiSettings effective = withDefaultApiUrl(settings);
+        final SegmentApiSettings effective =
+                Utils.withDefaultApiUrl(settings, DEFAULT_API_URL);
         return SponsorBlockProtocolClient.submitVideoSegment(
                 videoId, segment, effective.apiUrl, effective.userId, fetcher);
     }
@@ -52,30 +54,9 @@ public final class SponsorBlockServerProvider implements SkipProvider {
                               final int vote,
                               final SegmentApiSettings settings,
                               final Fetcher fetcher) throws IOException {
-        final SegmentApiSettings effective = withDefaultApiUrl(settings);
+        final SegmentApiSettings effective =
+                Utils.withDefaultApiUrl(settings, DEFAULT_API_URL);
         return SponsorBlockProtocolClient.submitVideoSegmentVote(
                 uuid, effective.apiUrl, vote, effective.userId, fetcher);
-    }
-
-    private static SegmentApiSettings withDefaultApiUrl(
-            final SegmentApiSettings settings) {
-        if (settings == null
-                || settings.apiUrl != null && !settings.apiUrl.isEmpty()) {
-            return settings;
-        }
-        final SegmentApiSettings copy = new SegmentApiSettings();
-        copy.apiUrl = DEFAULT_API_URL;
-        copy.userId = settings.userId;
-        copy.includeSponsorCategory = settings.includeSponsorCategory;
-        copy.includeIntroCategory = settings.includeIntroCategory;
-        copy.includeOutroCategory = settings.includeOutroCategory;
-        copy.includeInteractionCategory = settings.includeInteractionCategory;
-        copy.includeHighlightCategory = settings.includeHighlightCategory;
-        copy.includeSelfPromoCategory = settings.includeSelfPromoCategory;
-        copy.includeMusicCategory = settings.includeMusicCategory;
-        copy.includePreviewCategory = settings.includePreviewCategory;
-        copy.includeFillerCategory = settings.includeFillerCategory;
-        copy.includeHookCategory = settings.includeHookCategory;
-        return copy;
     }
 }

@@ -172,7 +172,7 @@ public final class MuxCutProvider implements SkipProvider {
             }
             final JsonObject segmentObject = (JsonObject) entry;
             final SegmentCategory category = categoryOrNull(segmentObject);
-            if (category == null || !isEnabled(category, settings)) {
+            if (category == null || !Utils.isEnabled(category, settings)) {
                 continue;
             }
             final double startTime = numberOrZero(segmentObject, KEY_START) * MILLIS_PER_SECOND;
@@ -275,34 +275,6 @@ public final class MuxCutProvider implements SkipProvider {
             // MuxCut categories are free-form strings; unknown values from a
             // newer deployment must not fail fetching for known categories.
             return null;
-        }
-    }
-
-    static boolean isEnabled(final SegmentCategory category,
-                             final SegmentApiSettings settings) {
-        switch (category) {
-            case SPONSOR:
-                return settings.includeSponsorCategory;
-            case INTRO:
-                return settings.includeIntroCategory;
-            case OUTRO:
-                return settings.includeOutroCategory;
-            case INTERACTION:
-                return settings.includeInteractionCategory;
-            case HIGHLIGHT:
-                return settings.includeHighlightCategory;
-            case SELF_PROMO:
-                return settings.includeSelfPromoCategory;
-            case NON_MUSIC:
-                return settings.includeMusicCategory;
-            case PREVIEW:
-                return settings.includePreviewCategory;
-            case FILLER:
-                return settings.includeFillerCategory;
-            case HOOK:
-                return settings.includeHookCategory;
-            default:
-                return false;
         }
     }
 

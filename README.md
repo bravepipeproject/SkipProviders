@@ -82,7 +82,7 @@ Providers normalize their backend's responses (times, categories,
 UUIDs, actions, category filtering) into `VideoSegment`s, so
 clients only ever deal with one model. When the settings carry no API
 URL, each provider falls back to its built-in default;
-`SkipProviders.effectiveApiUrl(platform, settings)` (and
+`SkipProviders.effectiveApiUrl(serviceId, settings)` (and
 `ReturnYouTubeDislikeClient.effectiveApiUrl(settings)`) expose the URL
 that will actually be used, for settings screens and diagnostics.
 `SponsorBlockProtocolClient`

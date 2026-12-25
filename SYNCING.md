@@ -25,7 +25,7 @@ sponsorblock directory itself last changed in `cf0574bf04`, 2026‑12‑05).
 Synced forward to `main@9aec90c5fff` (2026‑12‑22, "feat(sponsorblock):
 request and parse Hook/Greetings segments"): `SegmentCategory`,
 `SegmentApiSettings`, and the helper's category list now match that
-commit.
+commit, and the local `Utils.isEnabled` gained the `HOOK` case.
 
 | File | State | Lines |
 |---|---|---|
@@ -33,15 +33,15 @@ commit.
 | `SegmentCategory.java` | identical except package line (incl. upstream `HOOK`) | 52 |
 | `VideoSegment.java` | identical except package line | 32 |
 | `SegmentApiSettings.java` | identical except package line (incl. `includeHookCategory`) | 16 |
-| `SponsorBlockProtocolClient.java` | adapted: +105/−48 (package-normalized), 205→264 lines; includes the bsbsb.top branches PipePipeExtractor removed in `cf0574bf04` (re-added for `BilibiliProvider`: no-`userAgent` overloads + header params) | 264 |
-| `Utils.java` | new local file (copied upstream `Utils` methods), package-private | 40 |
-| `Fetcher.java` | new, no upstream counterpart (incl. default header overloads) | 65 |
-| `BilibiliProvider.java` | new local provider (bsbsb.top; backend currently unavailable upstream, base URL overridable) | 96 |
-| `ReturnYouTubeDislikeClient.java` + `ReturnYouTubeDislikeInfo.java` + `ReturnYouTubeDislikeApiSettings.java` | adapted from TubularExtractor's `returnyoutubedislike` package (PipePipeExtractor has no such package — it hardcodes the fetch in its YouTube extractor); fetch-only, no vote registration; `apiUrl` defaults to `https://returnyoutubedislikeapi.com/` when unset | 95 / 25 / 13 |
-| `SkipProvider.java` | new local provider interface | 70 |
-| `SkipProviders.java` | new local registry/facade (youtube + rumble defaults) | 69 |
-| `SponsorBlockServerProvider.java` | new local wrapper delegating to the helper above | 70 |
-| `MuxCutProvider.java` | new local provider for MuxCut's REST API (not SponsorBlock-wire-compatible); submit/vote unsupported pending format confirmation | 221 |
+| `SponsorBlockProtocolClient.java` | adapted: +105/−48 (package-normalized vs upstream `main`, 205→264 lines); includes the bsbsb.top branches PipePipeExtractor removed in `cf0574bf04` (re-added for `BilibiliProvider`: no-`userAgent` overloads + header params) | 264 |
+| `Utils.java` | new local file, package-private: `encodeUrlUtf8`/`toSha256` copied from upstream `Utils`; local `normalizeBaseUrl`, `withDefaultApiUrl` (one settings field copy for all providers), `isEnabled` (one category-flag switch for client-side filtering) | 115 |
+| `Fetcher.java` | new, no upstream counterpart (default header overloads now throw `UnsupportedOperationException` — fail loudly if a host does not override them) | 68 |
+| `BilibiliProvider.java` | new local provider (bsbsb.top; backend currently unavailable upstream, base URL overridable) | 84 |
+| `ReturnYouTubeDislikeClient.java` + `ReturnYouTubeDislikeInfo.java` + `ReturnYouTubeDislikeApiSettings.java` | adapted from TubularExtractor's `returnyoutubedislike` package (PipePipeExtractor has no such package — it hardcodes the fetch in its YouTube extractor); fetch-only, no vote registration; `apiUrl` defaults to `https://returnyoutubedislikeapi.com/` when unset | 105 / 25 / 13 |
+| `SkipProvider.java` | new local provider interface | 96 |
+| `SkipProviders.java` | new local registry/facade (routes by `serviceId`; only YouTube auto-registered) | 174 |
+| `SponsorBlockServerProvider.java` | new local wrapper delegating to the helper above | 56 |
+| `MuxCutProvider.java` | new local provider for MuxCut's REST API (not SponsorBlock-wire-compatible); submit/vote unsupported pending format confirmation | 294 |
 
 The helper's core logic (category parameter building, JSON parsing loop)
 is textually unchanged. All divergence is at the seams:
@@ -54,11 +54,11 @@ is textually unchanged. All divergence is at the seams:
 | `getApiUrl(serviceId)` (YouTube-only map) | `settings.apiUrl` used as-is |
 | `NewPipe.getDownloader().get(url).responseBody()` | `fetcher.get(url)` |
 | `NewPipe.getDownloader().post(url, null, new byte[0])` → `Response` | `fetcher.post(url)` → `String` |
-| `Utils.encodeUrlUtf8` / `Utils.toSha256` | this library's own package-private `Utils`, same package, identical call sites |
+| `Utils.encodeUrlUtf8` / `Utils.toSha256` | this library's own package-private `Utils`, same package, identical call sites; local additions `normalizeBaseUrl`, `withDefaultApiUrl`, `isEnabled` have no upstream counterpart |
 | `submit*(StreamInfo, ...)` + `AntiBotException` | `submit*(videoId, ...)` + `Fetcher`, `IOException` only |
 | `userAgent=PipePipe/1.1.0` (submit) | `userAgent=SkipProviders/1.0.0` |
 | capability gate + `getApiUrl(serviceId)` in helper | moved to providers: `SponsorBlockServerProvider` (youtube, default `sponsor.ajay.app/api/`), `MuxCutProvider` (rumble), `BilibiliProvider` (bilibili, default `bsbsb.top/api/`, no `userAgent` param + `Origin` header — re-added from PipePipeExtractor `cf0574bf04^`); `SkipProviders` routes primarily by extractor `serviceId`. Only youtube=0 is auto-registered (universal across forks); rumble/bilibili mappings are explicit host wiring via `registerServiceId` because IDs collide across forks (5 = Bilibili in PipePipeExtractor but BitChute in BravePipeExtractor; rumble=6 per BravePipeExtractor); unknown service/platform → empty |
-| `Downloader.get(url, headers)` (Bilibili only, upstream) | `Fetcher.get/post(url, headers)` default methods (ignore headers unless host overrides) |
+| `Downloader.get(url, headers)` (Bilibili only, upstream) | `Fetcher.get/post(url, headers)` default methods throw `UnsupportedOperationException`; hosts override to send headers (fail loudly otherwise) |
 
 ## Sync procedure
 
