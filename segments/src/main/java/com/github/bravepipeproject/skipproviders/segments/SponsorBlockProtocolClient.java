@@ -111,9 +111,11 @@ public final class SponsorBlockProtocolClient {
         if (apiSettings.includePreviewCategory) {
             categoryParamList.add(SegmentCategory.PREVIEW.getApiName());
         }
-
         if (apiSettings.includeFillerCategory) {
             categoryParamList.add(SegmentCategory.FILLER.getApiName());
+        }
+        if (apiSettings.includeHookCategory) {
+            categoryParamList.add(SegmentCategory.HOOK.getApiName());
         }
 
         if (categoryParamList.isEmpty()) {

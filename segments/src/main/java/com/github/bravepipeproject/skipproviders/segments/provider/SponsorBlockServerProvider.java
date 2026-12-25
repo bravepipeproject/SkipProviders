@@ -75,6 +75,7 @@ public final class SponsorBlockServerProvider implements SkipProvider {
         copy.includeMusicCategory = settings.includeMusicCategory;
         copy.includePreviewCategory = settings.includePreviewCategory;
         copy.includeFillerCategory = settings.includeFillerCategory;
+        copy.includeHookCategory = settings.includeHookCategory;
         return copy;
     }
 }

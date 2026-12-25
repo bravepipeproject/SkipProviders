@@ -142,6 +142,31 @@ class MuxCutProviderTest {
             + "]}";
 
     @Test
+    void fetchIncludesHookOnlyWhenHookCategoryEnabled() throws Exception {
+        final String listResponse =
+                "[{\"id\":\"set-hook\",\"externalId\":\"" + VIDEO_ID + "\","
+                        + "\"status\":\"approved\",\"variant\":1}]";
+        final String detailResponse =
+                "{\"id\":\"set-hook\",\"segments\":["
+                        + "{\"start\":0.0,\"end\":4.5,\"category\":\"hook\"}]}";
+
+        final SegmentApiSettings withHook = settings();
+        withHook.includeHookCategory = true;
+        final VideoSegment[] included = new MuxCutProvider(new RecordingSleeper())
+                .fetch(SERVICE_ID, VIDEO_ID, withHook,
+                        new FakeFetcher(listResponse, detailResponse));
+        assertEquals(1, included.length);
+        assertEquals(SegmentCategory.HOOK, included[0].category);
+        assertEquals(SegmentAction.SKIP, included[0].action);
+        assertEquals(4_500.0, included[0].endTime);
+
+        final VideoSegment[] excluded = new MuxCutProvider(new RecordingSleeper())
+                .fetch(SERVICE_ID, VIDEO_ID, settings(),
+                        new FakeFetcher(listResponse, detailResponse));
+        assertEquals(0, excluded.length);
+    }
+
+    @Test
     void fetchMatchesBySourceUrlSlugWhenExternalIdDiffers() throws Exception {
         final FakeFetcher fetcher = new FakeFetcher(
                 SLUG_LIST_RESPONSE, SLUG_DETAIL_RESPONSE);

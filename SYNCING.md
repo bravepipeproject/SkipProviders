@@ -22,14 +22,18 @@ away.
 
 Import base: PipePipeExtractor `main@3f0e7424adb` (2026‑12‑21; the
 sponsorblock directory itself last changed in `cf0574bf04`, 2026‑12‑05).
+Synced forward to `main@9aec90c5fff` (2026‑12‑22, "feat(sponsorblock):
+request and parse Hook/Greetings segments"): `SegmentCategory`,
+`SegmentApiSettings`, and the helper's category list now match that
+commit.
 
 | File | State | Lines |
 |---|---|---|
 | `SegmentAction.java` | identical except package line | 27 |
-| `SegmentCategory.java` | identical except package line | 49 |
+| `SegmentCategory.java` | identical except package line (incl. upstream `HOOK`) | 52 |
 | `VideoSegment.java` | identical except package line | 32 |
-| `SegmentApiSettings.java` | identical except package line | 15 |
-| `SponsorBlockProtocolClient.java` | adapted: +105/−48 (package-normalized), 205→262 lines; includes the bsbsb.top branches PipePipeExtractor removed in `cf0574bf04` (re-added for `BilibiliProvider`: no-`userAgent` overloads + header params) | 262 |
+| `SegmentApiSettings.java` | identical except package line (incl. `includeHookCategory`) | 16 |
+| `SponsorBlockProtocolClient.java` | adapted: +105/−48 (package-normalized), 205→264 lines; includes the bsbsb.top branches PipePipeExtractor removed in `cf0574bf04` (re-added for `BilibiliProvider`: no-`userAgent` overloads + header params) | 264 |
 | `Utils.java` | new local file (copied upstream `Utils` methods), package-private | 40 |
 | `Fetcher.java` | new, no upstream counterpart (incl. default header overloads) | 65 |
 | `BilibiliProvider.java` | new local provider (bsbsb.top; backend currently unavailable upstream, base URL overridable) | 96 |

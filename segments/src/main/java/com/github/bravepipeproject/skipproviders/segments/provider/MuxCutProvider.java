@@ -299,6 +299,8 @@ public final class MuxCutProvider implements SkipProvider {
                 return settings.includePreviewCategory;
             case FILLER:
                 return settings.includeFillerCategory;
+            case HOOK:
+                return settings.includeHookCategory;
             default:
                 return false;
         }

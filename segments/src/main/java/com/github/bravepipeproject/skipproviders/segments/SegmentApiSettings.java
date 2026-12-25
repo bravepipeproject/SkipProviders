@@ -12,4 +12,5 @@ public class SegmentApiSettings {
     public boolean includeMusicCategory;
     public boolean includePreviewCategory;
     public boolean includeFillerCategory;
+    public boolean includeHookCategory;
 }

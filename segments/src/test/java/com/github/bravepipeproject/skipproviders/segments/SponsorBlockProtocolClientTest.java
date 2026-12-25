@@ -87,6 +87,38 @@ class SponsorBlockProtocolClientTest {
     }
 
     @Test
+    void getSegmentsRequestsAndParsesHookCategory() throws Exception {
+        final SegmentApiSettings settings = settings();
+        settings.includeHookCategory = true;
+        final AtomicReference<String> capturedUrl = new AtomicReference<>();
+        final String hookResponse =
+                "[{\"videoID\":\"" + VIDEO_ID + "\",\"segments\":["
+                        + "{\"UUID\":\"uuid-hook\",\"segment\":[0.0,4.5],"
+                        + "\"category\":\"hook\",\"actionType\":\"skip\"}]}]";
+        final Fetcher fetcher = new Fetcher() {
+            @Override
+            public String get(final String url) {
+                capturedUrl.set(url);
+                return hookResponse;
+            }
+
+            @Override
+            public String post(final String url) {
+                return "{}";
+            }
+        };
+
+        final VideoSegment[] segments =
+                SponsorBlockProtocolClient.getSegments(SERVICE_ID, VIDEO_ID, settings, fetcher);
+
+        assertEquals(1, segments.length);
+        assertEquals(SegmentCategory.HOOK, segments[0].category);
+        assertEquals(SegmentAction.SKIP, segments[0].action);
+        assertEquals(4_500.0, segments[0].endTime);
+        assertTrue(capturedUrl.get().contains("hook"), capturedUrl.get());
+    }
+
+    @Test
     void getSegmentsReturnsEmptyWhenDisabled() throws Exception {
         final SegmentApiSettings settings = new SegmentApiSettings();
         settings.apiUrl = "https://sponsor.ajay.app/api/";

@@ -10,6 +10,7 @@ public enum SegmentCategory {
     NON_MUSIC("music_offtopic"),
     PREVIEW("preview"),
     FILLER("filler"),
+    HOOK("hook"),
     PENDING("pending");
 
     private final String apiName;
@@ -38,6 +39,8 @@ public enum SegmentCategory {
                 return SegmentCategory.PREVIEW;
             case "filler":
                 return SegmentCategory.FILLER;
+            case "hook":
+                return SegmentCategory.HOOK;
             default:
                 throw new IllegalArgumentException("Invalid API name");
         }
