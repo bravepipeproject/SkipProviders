@@ -1,12 +1,12 @@
 package com.github.bravepipeproject.skipproviders.segments.provider;
 
 import com.github.bravepipeproject.skipproviders.common.Fetcher;
+import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
-import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
-import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
 import com.github.bravepipeproject.skipproviders.segments.cache.CachePolicy;
 import com.github.bravepipeproject.skipproviders.segments.cache.SegmentCache;
+import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
 
 import java.io.InterruptedIOException;
 import java.util.concurrent.ConcurrentHashMap;

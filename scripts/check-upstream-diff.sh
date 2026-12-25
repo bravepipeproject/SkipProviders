@@ -111,7 +111,7 @@ done <<< "$UPSTREAM_FILES"
 
 echo
 echo "== files only present locally"
-for path in "$REPO_ROOT/$LOCAL"/*.java; do
+for path in $(find "$REPO_ROOT/$LOCAL" -name '*.java' | sort); do
     [ -e "$path" ] || continue
     f="$(basename "$path")"
     upstream_f="$(upstream_name "$f")"

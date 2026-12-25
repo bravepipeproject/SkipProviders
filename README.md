@@ -1,8 +1,9 @@
 # SkipProviders
 
-Pure-Java SponsorBlock API client library — the "Lib1" core split out of
-BravePipe: segment model, typed categories/actions, API settings, and the
-fetch/submit/vote client. No Android, no HTTP-client dependency: the host
+Pure-Java remote video metadata fetching: segment data from
+SponsorBlock-protocol servers and MuxCut (`segments` module), audience
+ratings from the ReturnYouTubeDislike API (`ratings` module), and the
+shared transport contract in `common`. Originally split out of BravePipe. No Android, no HTTP-client dependency: the host
 application supplies a [`Fetcher`](common/src/main/java/com/github/bravepipeproject/skipproviders/common/Fetcher.java)
 implementation (e.g. BravePipe's `DownloaderImpl` via its custom-timeout
 interceptor, which also keeps KitKat/OkHttp 3.x working).
@@ -26,7 +27,8 @@ Adaptations from PipePipeExtractor (see the Javadoc on
 - `StreamExtractor`/`StreamInfo` parameters replaced by plain
   `serviceId`/`videoId` arguments; supported-service checks are the caller's job.
 - `NewPipe.getDownloader()` replaced by the `Fetcher` interface.
-- Extractor `Utils.encodeUrlUtf8`/`Utils.toSha256` inlined.
+- Extractor `Utils.encodeUrlUtf8`/`Utils.toSha256` move to the
+  library's `internal` package (not public API).
 - API base URL taken from `SegmentApiSettings.apiUrl` instead of a
   per-service lookup, so other SponsorBlock-compatible providers can be
   plugged in by the caller.
@@ -43,6 +45,8 @@ procedure for syncing future upstream changes.
 ```groovy
 // JitPack
 implementation "com.github.bravepipeproject.skip-providers:segments:1.0.0"
+// Optional, only if ratings are needed:
+implementation "com.github.bravepipeproject.skip-providers:ratings:1.0.0"
 ```
 
 Local development follows the same pattern as BravePipeExtractor and
@@ -60,6 +64,26 @@ includeBuild("../SkipProviders") {
 Java 8 target. The only runtime dependency is nanojson (same
 `com.github.TeamNewPipe:nanojson` fork/commit BravePipeExtractor uses, so
 consumers resolve a single version).
+
+## Package layout
+
+Three Gradle modules under the `SkipProviders` umbrella
+(group `com.github.bravepipeproject.skip-providers`):
+
+- `common` — transport contract `Fetcher` plus internal `BaseUrls`
+  (base-URL normalization shared by the other modules; not public API).
+- `segments` — video segment fetching. The upstream-derived seam
+  (renamed model/settings classes and `SponsorBlockProtocolClient`)
+  sits in its root package
+  (`com.github.bravepipeproject.skipproviders.segments`) together
+  with `SegmentFetchResult`; local additions live in `provider`
+  (SPI, registry/facade, built-ins, retry), `cache`, `skip`, and
+  `internal` (segment-specific helpers, not public API).
+- `ratings` — the ReturnYouTubeDislike client (settings/info/client)
+  as a simple static client: no provider interface, registry, or cache.
+
+Consumers depend only on the modules they use; `common` arrives
+transitively via `api` dependencies.
 
 ## Providers
 
@@ -140,7 +164,7 @@ seek loops and decide when to enable skipping.
 
 ## ReturnYouTubeDislike
 
-`ReturnYouTubeDislikeClient` fetches estimated dislike counts from
+`ReturnYouTubeDislikeClient` (in the `ratings` module) fetches estimated dislike counts from
 returnyoutubedislikeapi.com (fetch-only; no vote registration). Like the
 segment providers, its API URL defaults to
 `https://returnyoutubedislikeapi.com/` when the settings carry none, so
@@ -171,8 +195,8 @@ a user-supplied URL in settings always wins.
   `submitVideoSegment`, `submitVideoSegmentVote`): the
   adapted upstream-shaped public static API. `getSegments` returns an empty
   array on failure and declares `UnsupportedEncodingException`, with no
-  result status/caching; providers use package-private `getSegmentsOrThrow`
-  and timeout-aware overloads internally. Prefer the `SkipProviders`
+  result status/caching; providers use the public provider-facing
+  `getSegmentsOrThrow` and timeout-aware overloads. Prefer the `SkipProviders`
   facade for new callers.
 - **Cache**: optional and off by default; storage, expiry enforcement,
   thread-safety and bounded eviction are the host's responsibility. Only

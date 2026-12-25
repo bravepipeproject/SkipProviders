@@ -27,25 +27,34 @@ request and parse Hook/Greetings segments"): `SegmentCategory`,
 `SegmentApiSettings`, and the helper's category list now match that
 commit, and the local `Utils.isEnabled` gained the `HOOK` case.
 
+Package layout: `common/` holds the `Fetcher` transport contract plus
+internal `BaseUrls`; `segments/` holds the upstream seam in its root
+package plus `provider/` (whole provider layer incl. registry/facade),
+`cache/`, `skip/`, and `internal/` (`Utils`, public only so subpackages
+can share it — not public API); `ratings/` holds the simple
+ReturnYouTubeDislike client. Tests mirror the same module/package tree.
+
 | File | State | Lines |
 |---|---|---|
 | `SegmentAction.java` | identical except package line | 27 |
 | `SegmentCategory.java` | identical except package line (incl. upstream `HOOK`) | 52 |
 | `VideoSegment.java` | identical except package line | 32 |
 | `SegmentApiSettings.java` | identical except package line (incl. `includeHookCategory`) | 16 |
-| `SponsorBlockProtocolClient.java` | adapted: +175/−56 (package-normalized vs upstream `main`, 205→326 lines); includes the bsbsb.top branches PipePipeExtractor removed in `cf0574bf04` (re-added for `BilibiliProvider`: no-`userAgent` overloads + header params) and a local failure-propagating `getSegmentsOrThrow` used by `Utils.fetchViaHelper` for `SegmentFetchResult` status reporting (with provider timeout hint); local timeout-aware submit/vote overloads | 326 |
-| `Utils.java` | new local file, package-private: `encodeUrlUtf8`/`toSha256` copied from upstream `Utils`; local `normalizeBaseUrl`, `normalizeSegmentApiUrl`, `withNormalizedApiUrl` (one settings field copy for all providers), `isEnabled`/`hasEnabledCategory` (one category-flag switch), `fetchViaHelper` (provider plumbing) | 213 |
-| `Fetcher.java` | new, no upstream counterpart (default header overloads throw `UnsupportedOperationException`; timeout-hint overloads default to non-timeout methods) | 103 |
-| `BilibiliProvider.java` | new local provider (bsbsb.top; backend currently unavailable upstream, base URL overridable; timeout hint 3 s) | 87 |
-| `ReturnYouTubeDislikeClient.java` + `ReturnYouTubeDislikeInfo.java` + `ReturnYouTubeDislikeApiSettings.java` | adapted from TubularExtractor's `returnyoutubedislike` package (PipePipeExtractor has no such package — it hardcodes the fetch in its YouTube extractor); fetch-only, no vote registration; `apiUrl` defaults to `https://returnyoutubedislikeapi.com/` when unset | 105 / 25 / 13 |
-| `SkipProvider.java` | new local provider interface (`fetchResult`, `submitSegment`, `voteSegment`, `platform` identity, default/effective API URL, `timeoutSeconds`) | 105 |
-| `SkipProviders.java` | new local registry/facade (routes only by `serviceId`; only YouTube auto-registered; `getSegmentsResult` result API; optional cache orchestration: key = version+platform+serviceId+cleanVideoId+normalizedApiUrl+category mask, single-flight per key, caches SUCCESS only) | 299 |
-| `SponsorBlockServerProvider.java` | new local wrapper delegating to the helper above (timeout hint 3 s) | 60 |
-| `MuxCutProvider.java` | new local provider for MuxCut's REST API (not SponsorBlock-wire-compatible); submit/vote unsupported pending format confirmation; retries via `RetryPolicy`/`Retry`, timeout hint 30 s | 303 |
+| `SponsorBlockProtocolClient.java` | adapted (package-normalized vs upstream `main`, 205→340 lines); includes the bsbsb.top branches PipePipeExtractor removed in `cf0574bf04` (re-added for `BilibiliProvider`: no-`userAgent` overloads + header params) and a local failure-propagating public `getSegmentsOrThrow` (provider subpackage only) for `SegmentFetchResult` status reporting (with provider timeout hint); local public timeout-aware submit/vote overloads (provider subpackage only); imports `internal.Utils` | 340 |
+| `Utils.java` | new local file in `segments/internal/` (public only for subpackage sharing, not public API): `encodeUrlUtf8`/`toSha256` copied from upstream `Utils`; local `normalizeSegmentApiUrl` (via `common` `BaseUrls.normalizeBaseUrl`), `withNormalizedApiUrl` (one settings field copy for all providers), `isEnabled`/`hasEnabledCategory` (one category-flag switch), `validateFetchInputs` (shared fetch-input validation) | 184 |
+| `Fetcher.java` | new in `common/` module, no upstream counterpart (default header overloads throw `UnsupportedOperationException`; timeout-hint overloads default to non-timeout methods) | 103 |
+| `BaseUrls.java` | new local file in `common/internal/` (not public API): generic base-URL normalization shared by `segments` (`/api/` logic) and `ratings` | 40 |
+| `BilibiliProvider.java` | new local provider subclass of `SponsorBlockProtocolProvider` (bsbsb.top; backend currently unavailable upstream, base URL overridable; timeout hint 3 s) | 48 |
+| `ReturnYouTubeDislikeClient.java` + `ReturnYouTubeDislikeInfo.java` + `ReturnYouTubeDislikeApiSettings.java` | adapted from TubularExtractor's `returnyoutubedislike` package (PipePipeExtractor has no such package — it hardcodes the fetch in its YouTube extractor); fetch-only, no vote registration; `apiUrl` defaults to `https://returnyoutubedislikeapi.com/` when unset; now in `ratings/` module as a simple client (no provider interface/cache) | 109 / 25 / 13 |
+| `SkipProvider.java` | new local provider interface in `provider/` (`fetchResult`, `submitSegment`, `voteSegment`, `platform` identity, default/effective API URL, `timeoutSeconds`) | 111 |
+| `SkipProviders.java` | new local registry/facade in `provider/` (routes only by `serviceId`; only YouTube auto-registered; `getSegmentsResult` result API; optional cache orchestration: key = version+platform+serviceId+cleanVideoId+normalizedApiUrl+category mask, single-flight per key, caches SUCCESS only) | 307 |
+| `SponsorBlockServerProvider.java` | new local provider subclass of `SponsorBlockProtocolProvider` (timeout hint 3 s) | 19 |
+| `AbstractSkipProvider.java` + `SponsorBlockProtocolProvider.java` | new local provider base classes in `provider/`: shared platform/defaultApiUrl/timeoutSeconds metadata, and shared SponsorBlock-wire fetch/submit/vote plumbing for SponsorBlock server + Bilibili (protocol fetch lives here) | 39 / 79 |
+| `MuxCutProvider.java` | new local provider for MuxCut's REST API (not SponsorBlock-wire-compatible); submit/vote unsupported pending format confirmation; extends `AbstractSkipProvider`, retries via `RetryPolicy`/`Retry`, timeout hint 30 s | 296 |
 | `SegmentFetchResult.java` | new local result type for `fetchResult`/`getSegmentsResult` (status + segments + error); Serializable for persistent host caches | 70 |
-| `SkipDecider.java` + `SkipDecision.java` | new local pure skip decision helper (SKIP-action segment containing progress -> target millis, forward/rewind; POI ignored) | 54 / 31 |
-| `SegmentCache.java` + `CachePolicy.java` | new local cache seam + TTL policy (library owns keys, orchestration, single-flight and success-only storage; host owns bounded storage/expiry) | 41 / 45 |
-| `RetryPolicy.java` + `Retry.java` | new local retry policy/budget (attempts, pause, total wall-clock budget) and shared retry loop (retries transport and parse failures) | 60 / 86 |
+| `SkipDecider.java` + `SkipDecision.java` | new local pure skip decision helper in `skip/` (SKIP-action segment containing progress -> target millis, forward/rewind; POI ignored) | 57 / 33 |
+| `SegmentCache.java` + `CachePolicy.java` | new local cache seam + TTL policy in `cache/` (library owns keys, orchestration, single-flight and success-only storage; host owns bounded storage/expiry) | 46 / 45 |
+| `RetryPolicy.java` + `Retry.java` | new local retry policy/budget in `provider/` (attempts, pause, total wall-clock budget) and shared retry loop (retries transport and parse failures) | 62 / 86 |
 
 The helper's core logic (category parameter building, JSON parsing loop)
 is textually unchanged. All divergence is at the seams:
@@ -58,7 +67,7 @@ is textually unchanged. All divergence is at the seams:
 | `getApiUrl(serviceId)` (YouTube-only map) | `settings.apiUrl` normalized via `Utils.normalizeSegmentApiUrl` (trim, trailing slashes, guaranteed `/api/`), falling back to provider `defaultApiUrl()`; `effectiveApiUrl` reports the same normalized URL |
 | `NewPipe.getDownloader().get(url).responseBody()` | `fetcher.get(url)` / `fetcher.get(url, timeoutSeconds)` with provider `timeoutSeconds()` hint (also `submit*/vote*` post with hint) |
 | `NewPipe.getDownloader().post(url, null, new byte[0])` → `Response` | `fetcher.post(url)` → `String` |
-| `Utils.encodeUrlUtf8` / `Utils.toSha256` | this library's own package-private `Utils`, same package, identical call sites; local additions `normalizeBaseUrl`, `normalizeSegmentApiUrl`, `withNormalizedApiUrl`, `isEnabled`/`hasEnabledCategory`, `fetchViaHelper` have no upstream counterpart |
+| `Utils.encodeUrlUtf8` / `Utils.toSha256` | this library's own `internal.Utils` (public only for subpackage sharing), identical call sites; local additions `normalizeSegmentApiUrl`, `withNormalizedApiUrl`, `isEnabled`/`hasEnabledCategory`, `validateFetchInputs` have no upstream counterpart; generic `normalizeBaseUrl` lives in `common.internal.BaseUrls` |
 | `submit*(StreamInfo, ...)` + `AntiBotException` | `submit*(videoId, ...)` + `Fetcher`, `IOException` only |
 | `userAgent=PipePipe/1.1.0` (submit) | `userAgent=SkipProviders/1.0.0` |
 | capability gate + `getApiUrl(serviceId)` in helper | moved to providers: `SponsorBlockServerProvider` (youtube, default `sponsor.ajay.app/api/`), `MuxCutProvider` (rumble), `BilibiliProvider` (bilibili, default `bsbsb.top/api/`, no `userAgent` param + `Origin` header — re-added from PipePipeExtractor `cf0574bf04^`); `SkipProviders` routes only by extractor `serviceId` (platform strings are provider metadata/cache-key identity). Only youtube=0 is auto-registered (universal across forks); rumble/bilibili mappings are explicit host wiring via `registerServiceId` because IDs collide across forks (5 = Bilibili in PipePipeExtractor but BitChute in BravePipeExtractor; rumble=6 per BravePipeExtractor); unknown service ID → UNSUPPORTED_SERVICE |
@@ -79,11 +88,10 @@ is textually unchanged. All divergence is at the seams:
    then adapt only if they reference extractor classes (apply the
    mapping table above).
 4. For `SponsorBlockProtocolClient.java` changes: cherry-pick/rebase
-   workflow — apply the upstream change on top of the verbatim-import
+   workflow — apply the upstream change on top of the import
    commit (already in the segments module), then rebase the
    adaptation commits on top and resolve the seam hunks
-   listed above; the rename commit may report move/package conflicts —
-   keep the new namespace. Expect conflicts only where signatures,
+   listed above; keep the segments module path and namespace. Expect conflicts only where signatures,
    imports, or fetch lines were touched; parsing-logic hunks apply cleanly.
    Keep upstream variable names and statement flow in adapted code
    (e.g. reassigning `videoId` instead of introducing a new local) —

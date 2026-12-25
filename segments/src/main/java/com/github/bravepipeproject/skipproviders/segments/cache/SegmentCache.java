@@ -1,6 +1,9 @@
 package com.github.bravepipeproject.skipproviders.segments.cache;
 
+import com.github.bravepipeproject.skipproviders.common.Fetcher;
+
 import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
+import com.github.bravepipeproject.skipproviders.segments.provider.SkipProviders;
 
 /**
  * Optional storage seam for cached segment fetches, provided by the host

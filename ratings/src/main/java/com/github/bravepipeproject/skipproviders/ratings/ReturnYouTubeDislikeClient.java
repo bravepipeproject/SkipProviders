@@ -1,11 +1,12 @@
 package com.github.bravepipeproject.skipproviders.ratings;
 
-import com.github.bravepipeproject.skipproviders.common.Fetcher;
 import com.github.bravepipeproject.skipproviders.common.internal.BaseUrls;
 
 import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
 import com.grack.nanojson.JsonParserException;
+
+import com.github.bravepipeproject.skipproviders.common.Fetcher;
 
 import java.io.IOException;
 

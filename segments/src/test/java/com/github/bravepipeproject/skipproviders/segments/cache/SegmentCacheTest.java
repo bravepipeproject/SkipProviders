@@ -1,8 +1,8 @@
 package com.github.bravepipeproject.skipproviders.segments.cache;
 
 import com.github.bravepipeproject.skipproviders.common.Fetcher;
-import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
+import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.provider.SkipProviders;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

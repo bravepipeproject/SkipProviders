@@ -1,6 +1,9 @@
 package com.github.bravepipeproject.skipproviders.segments.internal;
 
 import com.github.bravepipeproject.skipproviders.common.internal.BaseUrls;
+
+import com.github.bravepipeproject.skipproviders.common.Fetcher;
+import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
 
@@ -9,11 +12,16 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Map;
 
 /**
- * Package-private helpers shared by the providers and
- * {@link SponsorBlockProtocolClient}.
+ * Internal helpers shared by the providers and
+ * {@link com.github.bravepipeproject.skipproviders.segments.SponsorBlockProtocolClient}.
+ *
+ * <p>Not public API: this package exists only because Java has no
+ * package-private access across subpackages. Members are public
+ * solely so the segments helper/provider/cache packages and the
+ * ratings module can share them;
+ * they may change or disappear without notice in any release.</p>
  *
  * <p>{@link #encodeUrlUtf8(String)} and {@link #toSha256(String)} are
  * copied from PipePipeExtractor's {@code extractor.utils.Utils} so the
@@ -21,8 +29,7 @@ import java.util.Map;
  * The base-URL and category-flag helpers are local additions: they
  * centralise settings handling the provider layer needs, so an upstream
  * field addition to {@link SegmentApiSettings} is mirrored in one
- * list here instead of a copy in every provider. Not part of the public
- * API.</p>
+ * list here instead of a copy in every provider.
  */
 public final class Utils {
 
@@ -89,7 +96,7 @@ public final class Utils {
     /**
      * @return whether the category is enabled in the settings (the
      *         client-side equivalent of the category list
-     *         {@link SponsorBlockProtocolClient} sends to the SponsorBlock
+     *         {@link com.github.bravepipeproject.skipproviders.segments.SponsorBlockProtocolClient} sends to the SponsorBlock
      *         server, for providers that cannot filter server-side)
      */
     public static boolean isEnabled(final SegmentCategory category,
@@ -138,6 +145,24 @@ public final class Utils {
         return false;
     }
 
+    /**
+     * Shared fetch-input validation for providers: returns
+     * {@link SegmentFetchResult#disabled()} when the settings are missing
+     * or select no category, {@link SegmentFetchResult#failed} when the
+     * video ID or fetcher is null, or {@code null} when valid.
+     */
+    public static SegmentFetchResult validateFetchInputs(final SegmentApiSettings settings,
+                                                  final String videoId,
+                                                  final Fetcher fetcher) {
+        if (settings == null || !hasEnabledCategory(settings)) {
+            return SegmentFetchResult.disabled();
+        }
+        if (videoId == null || fetcher == null) {
+            return SegmentFetchResult.failed(new IllegalArgumentException(
+                    "videoId and fetcher are required"));
+        }
+        return null;
+    }
 
     public static String encodeUrlUtf8(final String string) throws UnsupportedEncodingException {
         return URLEncoder.encode(string, StandardCharsets.UTF_8.name());

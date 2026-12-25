@@ -1,12 +1,13 @@
 package com.github.bravepipeproject.skipproviders.segments;
 
 import com.github.bravepipeproject.skipproviders.common.Fetcher;
-import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
 
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
 import com.grack.nanojson.JsonParserException;
+
+import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
 
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
@@ -28,20 +29,21 @@ import java.util.Map;
  *   <li>{@code NewPipe.getDownloader()} is replaced by a {@link Fetcher}
  *       supplied by the host application.</li>
  *   <li>{@code Utils.encodeUrlUtf8}/{@code Utils.toSha256} live in this
- *       library's own package-private {@link Utils} class, so call sites
+ *       library's own internal {@link Utils} class, so call sites
  *       keep upstream's exact form.</li>
  *   <li>The {@code userAgent} query parameter and extra request headers
  *       are parameters (with upstream-shaped defaults) because bsbsb.top
  *       rejects unknown query parameters and requires an {@code Origin}
- *       header; see {@link BilibiliProvider}.</li>
+ *       header; see the {@code BilibiliProvider} provider.</li>
  *   <li>The API base URL comes from {@link SegmentApiSettings#apiUrl}
  *       instead of a per-service lookup, so additional providers (for
  *       example a SponsorBlock-compatible database for another service) can
  *       be plugged in by the caller.</li>
- *   <li>A package-private {@code getSegmentsOrThrow} variant was added
+ *   <li>A failure-propagating {@code getSegmentsOrThrow} variant was added
  *       locally so providers can expose transport/parse failures through
- *       {@link SegmentFetchResult}; the public {@code getSegments} keeps
- *       upstream's empty-array-on-failure behavior.</li>
+ *       {@link SegmentFetchResult}; it is public only for the provider
+ *       subpackage. The public {@code getSegments} keeps upstream's
+ *       empty-array-on-failure behavior.</li>
  *   <li>Submit/vote return the response body {@code String} instead of the
  *       extractor {@code Response} type.</li>
  * </ul>
@@ -94,7 +96,8 @@ public final class SponsorBlockProtocolClient {
      * Failure-propagating variant of {@link #getSegments(int, String,
      * SegmentApiSettings, Fetcher, boolean, Map)}, added locally (not
      * upstream) so providers can report transport and parse failures in a
-     * {@link SegmentFetchResult}. Configuration guards (null videoId or
+     * {@link SegmentFetchResult}. Public only for the provider subpackage;
+     * prefer the provider facade. Configuration guards (null videoId or
      * fetcher, missing API URL, no enabled categories) still return an
      * empty array rather than throwing.
      */
@@ -243,6 +246,10 @@ public final class SponsorBlockProtocolClient {
                 includeUserAgentParam, headers, 0);
     }
 
+    /**
+     * Timeout-aware submit variant used by protocol providers. Public only
+     * for the provider subpackage; prefer {@code SkipProvider.submitSegment}.
+     */
     public static String submitVideoSegment(
             String videoId,
             final VideoSegment segment,
@@ -299,6 +306,10 @@ public final class SponsorBlockProtocolClient {
                 headers, 0);
     }
 
+    /**
+     * Timeout-aware vote variant used by protocol providers. Public only
+     * for the provider subpackage; prefer {@code SkipProvider.voteSegment}.
+     */
     public static String submitVideoSegmentVote(final String uuid,
                                                 final String apiUrl,
                                                 final int vote,

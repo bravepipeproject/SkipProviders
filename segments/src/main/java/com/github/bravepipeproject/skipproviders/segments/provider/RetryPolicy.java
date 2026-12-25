@@ -1,5 +1,7 @@
 package com.github.bravepipeproject.skipproviders.segments.provider;
 
+import com.github.bravepipeproject.skipproviders.common.Fetcher;
+
 /**
  * Retry settings for a provider fetch.
  *

@@ -1,9 +1,9 @@
 package com.github.bravepipeproject.skipproviders.segments.provider;
 
 import com.github.bravepipeproject.skipproviders.common.Fetcher;
+import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
-import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
 
 import java.io.IOException;

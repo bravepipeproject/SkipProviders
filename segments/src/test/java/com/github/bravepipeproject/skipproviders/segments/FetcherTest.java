@@ -1,5 +1,7 @@
 package com.github.bravepipeproject.skipproviders.segments;
 
+import com.github.bravepipeproject.skipproviders.common.Fetcher;
+
 import com.github.bravepipeproject.skipproviders.segments.provider.BilibiliProvider;
 import com.github.bravepipeproject.skipproviders.segments.provider.MuxCutProvider;
 import com.github.bravepipeproject.skipproviders.segments.provider.SkipProviders;

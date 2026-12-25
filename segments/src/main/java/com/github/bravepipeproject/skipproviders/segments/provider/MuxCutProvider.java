@@ -1,17 +1,18 @@
 package com.github.bravepipeproject.skipproviders.segments.provider;
 
+import com.grack.nanojson.JsonArray;
+
+import com.grack.nanojson.JsonObject;
+import com.grack.nanojson.JsonParser;
+import com.grack.nanojson.JsonParserException;
+
 import com.github.bravepipeproject.skipproviders.common.Fetcher;
+import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 import com.github.bravepipeproject.skipproviders.segments.SegmentAction;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
 import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
-import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
-
-import com.grack.nanojson.JsonArray;
-import com.grack.nanojson.JsonObject;
-import com.grack.nanojson.JsonParser;
-import com.grack.nanojson.JsonParserException;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -64,7 +65,7 @@ import java.util.Objects;
  * commonly fail transiently (502/503 or an HTML wake page) before
  * succeeding. Per-request timeouts belong to the host's {@link Fetcher}.</p>
  */
-public final class MuxCutProvider implements SkipProvider {
+public final class MuxCutProvider extends AbstractSkipProvider {
 
     public static final String DEFAULT_API_URL = "https://megacut-web.onrender.com/api/";
 
@@ -113,24 +114,10 @@ public final class MuxCutProvider implements SkipProvider {
     MuxCutProvider(final RetryPolicy retryPolicy,
                    final Retry.Sleeper sleeper,
                    final Retry.Clock clock) {
+        super(SkipProviders.PLATFORM_RUMBLE, DEFAULT_API_URL, DEFAULT_TIMEOUT_SECONDS);
         this.retryPolicy = Objects.requireNonNull(retryPolicy);
         this.sleeper = Objects.requireNonNull(sleeper);
         this.clock = Objects.requireNonNull(clock);
-    }
-
-    @Override
-    public String platform() {
-        return SkipProviders.PLATFORM_RUMBLE;
-    }
-
-    @Override
-    public String defaultApiUrl() {
-        return DEFAULT_API_URL;
-    }
-
-    @Override
-    public int timeoutSeconds() {
-        return DEFAULT_TIMEOUT_SECONDS;
     }
 
     @Override
@@ -138,12 +125,10 @@ public final class MuxCutProvider implements SkipProvider {
                                           final String videoId,
                                           final SegmentApiSettings settings,
                                           final Fetcher fetcher) {
-        if (settings == null || !Utils.hasEnabledCategory(settings)) {
-            return SegmentFetchResult.disabled();
-        }
-        if (videoId == null || fetcher == null) {
-            return SegmentFetchResult.failed(new IllegalArgumentException(
-                    "videoId and fetcher are required"));
+        final SegmentFetchResult invalid = Utils.validateFetchInputs(
+                settings, videoId, fetcher);
+        if (invalid != null) {
+            return invalid;
         }
 
         final String cleanVideoId = videoId.split("\\?")[0];
