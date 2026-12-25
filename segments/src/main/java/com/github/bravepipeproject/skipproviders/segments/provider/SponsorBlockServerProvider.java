@@ -4,10 +4,10 @@ import com.github.bravepipeproject.skipproviders.common.Fetcher;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.SponsorBlockProtocolClient;
 import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
+import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
 
 import java.io.IOException;
-import java.io.UnsupportedEncodingException;
 
 /**
  * The SponsorBlock server (sponsor.ajay.app) provider, delegating to
@@ -29,13 +29,12 @@ public final class SponsorBlockServerProvider implements SkipProvider {
     }
 
     @Override
-    public VideoSegment[] fetch(final int serviceId,
-                                       final String videoId,
-                                       final SegmentApiSettings settings,
-                                       final Fetcher fetcher)
-            throws UnsupportedEncodingException {
-        return SponsorBlockProtocolClient.getSegments(
-                serviceId, videoId, Utils.withDefaultApiUrl(settings, DEFAULT_API_URL), fetcher);
+    public SegmentFetchResult fetchResult(final int serviceId,
+                                          final String videoId,
+                                          final SegmentApiSettings settings,
+                                          final Fetcher fetcher) {
+        return Utils.fetchViaHelper(serviceId, videoId, settings, fetcher,
+                DEFAULT_API_URL, true, null);
     }
 
     @Override
@@ -44,7 +43,7 @@ public final class SponsorBlockServerProvider implements SkipProvider {
                                 final SegmentApiSettings settings,
                                 final Fetcher fetcher) throws IOException {
         final SegmentApiSettings effective =
-                Utils.withDefaultApiUrl(settings, DEFAULT_API_URL);
+                Utils.withNormalizedApiUrl(settings, DEFAULT_API_URL);
         return SponsorBlockProtocolClient.submitVideoSegment(
                 videoId, segment, effective.apiUrl, effective.userId, fetcher);
     }
@@ -55,7 +54,7 @@ public final class SponsorBlockServerProvider implements SkipProvider {
                               final SegmentApiSettings settings,
                               final Fetcher fetcher) throws IOException {
         final SegmentApiSettings effective =
-                Utils.withDefaultApiUrl(settings, DEFAULT_API_URL);
+                Utils.withNormalizedApiUrl(settings, DEFAULT_API_URL);
         return SponsorBlockProtocolClient.submitVideoSegmentVote(
                 uuid, effective.apiUrl, vote, effective.userId, fetcher);
     }

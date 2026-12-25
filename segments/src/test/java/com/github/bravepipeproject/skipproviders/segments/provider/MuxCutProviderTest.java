@@ -5,8 +5,11 @@ import com.github.bravepipeproject.skipproviders.segments.SegmentAction;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
 import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
+import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -75,12 +78,18 @@ class MuxCutProviderTest {
         }
     }
 
-    private static final class RecordingSleeper implements MuxCutProvider.Sleeper {
+    private static final class RecordingSleeper implements Retry.Sleeper {
         final List<Long> delays = new ArrayList<>();
+        final long[] nowNanos = new long[1];
 
         @Override
         public void sleep(final long millis) {
             delays.add(millis);
+            nowNanos[0] += millis * 1_000_000L;
+        }
+
+        Retry.Clock clock() {
+            return () -> nowNanos[0];
         }
     }
 
@@ -235,5 +244,102 @@ class MuxCutProviderTest {
         assertEquals(0, segments.length);
         assertEquals(5, fetcher.urls.size());
         assertEquals(Arrays.asList(10000L, 10000L, 10000L, 10000L), sleeper.delays);
+    }
+
+    @Test
+    void fetchResultReportsDisabledWhenNoCategoryEnabledOrNullSettings() {
+        final FakeFetcher fetcher = new FakeFetcher(LIST_RESPONSE);
+        final MuxCutProvider provider = new MuxCutProvider(new RecordingSleeper());
+
+        final SegmentFetchResult nullSettings =
+                provider.fetchResult(SERVICE_ID, VIDEO_ID, null, fetcher);
+        assertEquals(SegmentFetchResult.Status.DISABLED, nullSettings.status);
+        assertTrue(nullSettings.segments.length == 0);
+        assertNull(nullSettings.error);
+
+        final SegmentFetchResult noCategories = provider.fetchResult(
+                SERVICE_ID, VIDEO_ID, new SegmentApiSettings(), fetcher);
+        assertEquals(SegmentFetchResult.Status.DISABLED, noCategories.status);
+        assertTrue(fetcher.urls.isEmpty());
+    }
+
+    @Test
+    void fetchResultReportsFailedWithCauseAfterRetriesExhausted() {
+        final FakeFetcher fetcher = FakeFetcher.failingTimes(5);
+        final MuxCutProvider provider = new MuxCutProvider(new RecordingSleeper());
+
+        final SegmentFetchResult result =
+                provider.fetchResult(SERVICE_ID, VIDEO_ID, settings(), fetcher);
+
+        assertEquals(SegmentFetchResult.Status.FAILED, result.status);
+        assertFalse(result.isSuccess());
+        assertFalse(result.hasSegments());
+        assertEquals(0, result.segments.length);
+        assertTrue(result.error instanceof IOException);
+        assertEquals(5, fetcher.urls.size());
+    }
+
+    @Test
+    void fetchResultRetriesParseFailuresLikeTransportErrors() throws Exception {
+        final FakeFetcher fetcher = new FakeFetcher(
+                "this is not json", LIST_RESPONSE, DETAIL_RESPONSE);
+        final RecordingSleeper sleeper = new RecordingSleeper();
+        final MuxCutProvider provider = new MuxCutProvider(sleeper);
+
+        final SegmentFetchResult result =
+                provider.fetchResult(SERVICE_ID, VIDEO_ID, settings(), fetcher);
+
+        assertEquals(SegmentFetchResult.Status.SUCCESS, result.status);
+        assertTrue(result.isSuccess());
+        assertEquals(2, result.segments.length);
+        assertEquals(3, fetcher.urls.size());
+        assertEquals(Arrays.asList(10000L), sleeper.delays);
+    }
+
+    @Test
+    void fetchResultStopsRetryingAtTotalBudget() {
+        final FakeFetcher fetcher = FakeFetcher.failingTimes(5);
+        final RecordingSleeper sleeper = new RecordingSleeper();
+        final RetryPolicy budget = new RetryPolicy(5, 10_000L, 25_000L);
+        final MuxCutProvider provider =
+                new MuxCutProvider(budget, sleeper, sleeper.clock());
+
+        final SegmentFetchResult result =
+                provider.fetchResult(SERVICE_ID, VIDEO_ID, settings(), fetcher);
+
+        assertEquals(SegmentFetchResult.Status.FAILED, result.status);
+        assertTrue(result.error instanceof IOException);
+        assertEquals(3, fetcher.urls.size());
+        assertEquals(Arrays.asList(10000L, 10000L), sleeper.delays);
+    }
+
+    @Test
+    void fetchResultIsSuccessWithEmptySegmentsWhenNoSetMatches() {
+        final FakeFetcher fetcher = new FakeFetcher(
+                "[{\"id\":\"set-other\",\"externalId\":\"OTHER\","
+                        + "\"status\":\"approved\",\"variant\":1}]");
+        final MuxCutProvider provider = new MuxCutProvider(new RecordingSleeper());
+
+        final SegmentFetchResult result =
+                provider.fetchResult(SERVICE_ID, VIDEO_ID, settings(), fetcher);
+
+        assertEquals(SegmentFetchResult.Status.SUCCESS, result.status);
+        assertEquals(0, result.segments.length);
+        assertNull(result.error);
+    }
+
+    @Test
+    void fetchResultReportsMalformedDetailAsFailure() {
+        final FakeFetcher fetcher = new FakeFetcher(
+                "[{\"id\":\"set-malformed\",\"externalId\":\"" + VIDEO_ID + "\","
+                        + "\"status\":\"approved\",\"variant\":1}]",
+                "{\"id\":\"set-malformed\"}");
+        final MuxCutProvider provider = new MuxCutProvider(new RecordingSleeper());
+
+        final SegmentFetchResult result =
+                provider.fetchResult(SERVICE_ID, VIDEO_ID, settings(), fetcher);
+
+        assertEquals(SegmentFetchResult.Status.FAILED, result.status);
+        assertTrue(result.error instanceof IllegalStateException);
     }
 }

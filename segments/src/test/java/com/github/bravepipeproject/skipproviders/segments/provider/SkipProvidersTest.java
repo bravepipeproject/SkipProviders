@@ -5,8 +5,10 @@ import com.github.bravepipeproject.skipproviders.segments.SegmentAction;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
 import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
+import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -222,6 +224,94 @@ class SkipProvidersTest {
                         SkipProviders.SERVICE_ID_RUMBLE, new SegmentApiSettings()));
         // Unknown service ID: settings value passes through, else null.
         assertEquals(null, SkipProviders.effectiveApiUrl(999, null));
+    }
+
+    @Test
+    void getSegmentsResultReportsUnsupportedServiceWithoutFetching() {
+        final RecordingFetcher fetcher = new RecordingFetcher();
+
+        final SegmentFetchResult byId = SkipProviders.getSegmentsResult(
+                999, VIDEO_ID, muxCutSettings(), fetcher);
+        assertEquals(SegmentFetchResult.Status.UNSUPPORTED_SERVICE, byId.status);
+        assertEquals(0, byId.segments.length);
+
+        final SegmentFetchResult byPlatform = SkipProviders.getSegmentsResult(
+                "peertube", SERVICE_ID, VIDEO_ID, muxCutSettings(), fetcher);
+        assertEquals(SegmentFetchResult.Status.UNSUPPORTED_SERVICE, byPlatform.status);
+        assertTrue(fetcher.getUrls.isEmpty());
+    }
+
+    @Test
+    void getSegmentsResultReportsDisabledWhenNoCategoryEnabled() {
+        final RecordingFetcher fetcher = new RecordingFetcher();
+
+        final SegmentFetchResult result = SkipProviders.getSegmentsResult(
+                SkipProviders.SERVICE_ID_YOUTUBE, VIDEO_ID,
+                new SegmentApiSettings(), fetcher);
+
+        assertEquals(SegmentFetchResult.Status.DISABLED, result.status);
+        assertFalse(result.isSuccess());
+        assertTrue(fetcher.getUrls.isEmpty());
+    }
+
+    @Test
+    void getSegmentsResultReportsTransportFailure() {
+        final RecordingFetcher fetcher = new RecordingFetcher() {
+            @Override
+            public String get(final String url) throws IOException {
+                getUrls.add(url);
+                throw new IOException("network down");
+            }
+        };
+        final SegmentApiSettings settings = new SegmentApiSettings();
+        settings.includeSponsorCategory = true;
+
+        final SegmentFetchResult result = SkipProviders.getSegmentsResult(
+                SkipProviders.SERVICE_ID_YOUTUBE, VIDEO_ID, settings, fetcher);
+
+        assertEquals(SegmentFetchResult.Status.FAILED, result.status);
+        assertTrue(result.error instanceof IOException);
+        assertFalse(result.hasSegments());
+        assertEquals(0, result.segments.length);
+    }
+
+    @Test
+    void getSegmentsResultReportsMalformedResponseAsFailure() {
+        final RecordingFetcher fetcher = new RecordingFetcher() {
+            @Override
+            public String get(final String url) {
+                getUrls.add(url);
+                return "not json";
+            }
+        };
+        final SegmentApiSettings settings = new SegmentApiSettings();
+        settings.includeSponsorCategory = true;
+
+        final SegmentFetchResult result = SkipProviders.getSegmentsResult(
+                SkipProviders.SERVICE_ID_YOUTUBE, VIDEO_ID, settings, fetcher);
+
+        assertEquals(SegmentFetchResult.Status.FAILED, result.status);
+        assertTrue(result.error instanceof com.grack.nanojson.JsonParserException);
+    }
+
+    @Test
+    void customApiUrlIsNormalizedForFetchAndEffectiveUrl() throws Exception {
+        final RecordingFetcher fetcher = new RecordingFetcher();
+        final SegmentApiSettings settings = new SegmentApiSettings();
+        settings.apiUrl = "  https://example.invalid  ";
+        settings.includeSponsorCategory = true;
+
+        assertEquals("https://example.invalid/api/",
+                SkipProviders.effectiveApiUrl(
+                        SkipProviders.PLATFORM_YOUTUBE, settings));
+
+        SkipProviders.getSegments(
+                SkipProviders.SERVICE_ID_YOUTUBE, VIDEO_ID, settings, fetcher);
+
+        assertTrue(fetcher.getUrls.get(0).startsWith(
+                "https://example.invalid/api/skipSegments/"), fetcher.getUrls.get(0));
+        // Caller's settings object is not mutated.
+        assertEquals("  https://example.invalid  ", settings.apiUrl);
     }
 
     @Test

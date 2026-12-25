@@ -33,15 +33,17 @@ commit, and the local `Utils.isEnabled` gained the `HOOK` case.
 | `SegmentCategory.java` | identical except package line (incl. upstream `HOOK`) | 52 |
 | `VideoSegment.java` | identical except package line | 32 |
 | `SegmentApiSettings.java` | identical except package line (incl. `includeHookCategory`) | 16 |
-| `SponsorBlockProtocolClient.java` | adapted: +105/−48 (package-normalized vs upstream `main`, 205→264 lines); includes the bsbsb.top branches PipePipeExtractor removed in `cf0574bf04` (re-added for `BilibiliProvider`: no-`userAgent` overloads + header params) | 264 |
-| `Utils.java` | new local file, package-private: `encodeUrlUtf8`/`toSha256` copied from upstream `Utils`; local `normalizeBaseUrl`, `withDefaultApiUrl` (one settings field copy for all providers), `isEnabled` (one category-flag switch for client-side filtering) | 115 |
+| `SponsorBlockProtocolClient.java` | adapted: +128/−59 (package-normalized vs upstream `main`, 205→276 lines); includes the bsbsb.top branches PipePipeExtractor removed in `cf0574bf04` (re-added for `BilibiliProvider`: no-`userAgent` overloads + header params) and a local failure-propagating `getSegmentsOrThrow` used by `Utils.fetchViaHelper` for `SegmentFetchResult` status reporting | 276 |
+| `Utils.java` | new local file, package-private: `encodeUrlUtf8`/`toSha256` copied from upstream `Utils`; local `normalizeBaseUrl`, `normalizeSegmentApiUrl`, `withNormalizedApiUrl` (one settings field copy for all providers), `isEnabled`/`hasEnabledCategory` (one category-flag switch), `fetchViaHelper` (provider plumbing) | 213 |
 | `Fetcher.java` | new, no upstream counterpart (default header overloads now throw `UnsupportedOperationException` — fail loudly if a host does not override them) | 68 |
-| `BilibiliProvider.java` | new local provider (bsbsb.top; backend currently unavailable upstream, base URL overridable) | 84 |
+| `BilibiliProvider.java` | new local provider (bsbsb.top; backend currently unavailable upstream, base URL overridable) | 81 |
 | `ReturnYouTubeDislikeClient.java` + `ReturnYouTubeDislikeInfo.java` + `ReturnYouTubeDislikeApiSettings.java` | adapted from TubularExtractor's `returnyoutubedislike` package (PipePipeExtractor has no such package — it hardcodes the fetch in its YouTube extractor); fetch-only, no vote registration; `apiUrl` defaults to `https://returnyoutubedislikeapi.com/` when unset | 105 / 25 / 13 |
-| `SkipProvider.java` | new local provider interface | 96 |
-| `SkipProviders.java` | new local registry/facade (routes by `serviceId`; only YouTube auto-registered) | 174 |
-| `SponsorBlockServerProvider.java` | new local wrapper delegating to the helper above | 56 |
-| `MuxCutProvider.java` | new local provider for MuxCut's REST API (not SponsorBlock-wire-compatible); submit/vote unsupported pending format confirmation | 294 |
+| `SkipProvider.java` | new local provider interface | 108 |
+| `SkipProviders.java` | new local registry/facade (routes by `serviceId`; only YouTube auto-registered; `getSegmentsResult` result API + legacy `getSegments`) | 205 |
+| `SponsorBlockServerProvider.java` | new local wrapper delegating to the helper above | 54 |
+| `MuxCutProvider.java` | new local provider for MuxCut's REST API (not SponsorBlock-wire-compatible); submit/vote unsupported pending format confirmation; retries via `RetryPolicy`/`Retry` | 296 |
+| `SegmentFetchResult.java` | new local result type for `fetchResult`/`getSegmentsResult` (status + segments + error) | 67 |
+| `RetryPolicy.java` + `Retry.java` | new local retry policy/budget (attempts, pause, total wall-clock budget) and shared retry loop (retries transport and parse failures) | 60 / 86 |
 
 The helper's core logic (category parameter building, JSON parsing loop)
 is textually unchanged. All divergence is at the seams:
@@ -49,12 +51,12 @@ is textually unchanged. All divergence is at the seams:
 | PipePipeExtractor (upstream) | This library |
 |---|---|
 | package `org.schabi.newpipe.extractor.sponsorblock` | package `com.github.bravepipeproject.skipproviders.segments` (renamed pre-publish; normalize the package line when comparing) |
-| `getSegments(StreamExtractor, settings)` | `getSegments(serviceId, videoId, settings, fetcher)` |
+| `getSegments(StreamExtractor, settings)` | `getSegments(serviceId, videoId, settings, fetcher)`; local `getSegmentsOrThrow` plus provider `fetchResult`/`SegmentFetchResult` distinguish success-empty, disabled, unsupported service and failure |
 | `SPONSORBLOCK` media-capability check | caller decides; `serviceId` is stamped on segments |
-| `getApiUrl(serviceId)` (YouTube-only map) | `settings.apiUrl` used as-is |
+| `getApiUrl(serviceId)` (YouTube-only map) | `settings.apiUrl` normalized via `Utils.normalizeSegmentApiUrl` (trim, trailing slashes, guaranteed `/api/`), falling back to provider `defaultApiUrl()`; `effectiveApiUrl` reports the same normalized URL |
 | `NewPipe.getDownloader().get(url).responseBody()` | `fetcher.get(url)` |
 | `NewPipe.getDownloader().post(url, null, new byte[0])` → `Response` | `fetcher.post(url)` → `String` |
-| `Utils.encodeUrlUtf8` / `Utils.toSha256` | this library's own package-private `Utils`, same package, identical call sites; local additions `normalizeBaseUrl`, `withDefaultApiUrl`, `isEnabled` have no upstream counterpart |
+| `Utils.encodeUrlUtf8` / `Utils.toSha256` | this library's own package-private `Utils`, same package, identical call sites; local additions `normalizeBaseUrl`, `normalizeSegmentApiUrl`, `withNormalizedApiUrl`, `isEnabled`/`hasEnabledCategory`, `fetchViaHelper` have no upstream counterpart |
 | `submit*(StreamInfo, ...)` + `AntiBotException` | `submit*(videoId, ...)` + `Fetcher`, `IOException` only |
 | `userAgent=PipePipe/1.1.0` (submit) | `userAgent=SkipProviders/1.0.0` |
 | capability gate + `getApiUrl(serviceId)` in helper | moved to providers: `SponsorBlockServerProvider` (youtube, default `sponsor.ajay.app/api/`), `MuxCutProvider` (rumble), `BilibiliProvider` (bilibili, default `bsbsb.top/api/`, no `userAgent` param + `Origin` header — re-added from PipePipeExtractor `cf0574bf04^`); `SkipProviders` routes primarily by extractor `serviceId`. Only youtube=0 is auto-registered (universal across forks); rumble/bilibili mappings are explicit host wiring via `registerServiceId` because IDs collide across forks (5 = Bilibili in PipePipeExtractor but BitChute in BravePipeExtractor; rumble=6 per BravePipeExtractor); unknown service/platform → empty |

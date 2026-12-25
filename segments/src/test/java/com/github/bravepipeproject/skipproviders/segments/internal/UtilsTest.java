@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class UtilsTest {
 
     @Test
-    void withDefaultApiUrlCopiesEverySettingAndLeavesInputUntouched() {
+    void withNormalizedApiUrlCopiesEverySettingAndLeavesInputUntouched() {
         final SegmentApiSettings original = new SegmentApiSettings();
         original.userId = "user-1";
         original.includeSponsorCategory = true;
@@ -30,7 +30,7 @@ class UtilsTest {
         original.includeHookCategory = true;
 
         final SegmentApiSettings copy =
-                Utils.withDefaultApiUrl(original, "https://example.invalid/api/");
+                Utils.withNormalizedApiUrl(original, "https://example.invalid/api/");
 
         assertNotNull(copy);
         assertEquals("https://example.invalid/api/", copy.apiUrl);
@@ -49,12 +49,24 @@ class UtilsTest {
     }
 
     @Test
-    void withDefaultApiUrlKeepsExplicitUrlAndNullSettings() {
+    void withNormalizedApiUrlNormalizesSuppliedUrlWithoutTouchingInput() {
+        final SegmentApiSettings settings = new SegmentApiSettings();
+        settings.apiUrl = "https://custom.invalid";
+
+        final SegmentApiSettings copy =
+                Utils.withNormalizedApiUrl(settings, "https://example.invalid/api/");
+
+        assertEquals("https://custom.invalid/api/", copy.apiUrl);
+        assertEquals("https://custom.invalid", settings.apiUrl);
+    }
+
+    @Test
+    void withNormalizedApiUrlKeepsAlreadyNormalizedUrlAndNullSettings() {
         final SegmentApiSettings settings = new SegmentApiSettings();
         settings.apiUrl = "https://custom.invalid/api/";
         assertSame(settings,
-                Utils.withDefaultApiUrl(settings, "https://example.invalid/api/"));
-        assertNull(Utils.withDefaultApiUrl(null, "https://example.invalid/api/"));
+                Utils.withNormalizedApiUrl(settings, "https://example.invalid/api/"));
+        assertNull(Utils.withNormalizedApiUrl(null, "https://example.invalid/api/"));
     }
 
     @Test
@@ -64,9 +76,14 @@ class UtilsTest {
         assertFalse(Utils.isEnabled(SegmentCategory.PENDING, settings));
         assertFalse(Utils.isEnabled(null, settings));
         assertFalse(Utils.isEnabled(SegmentCategory.HOOK, null));
+        assertFalse(Utils.hasEnabledCategory(settings));
+        assertFalse(Utils.hasEnabledCategory(null));
 
         settings.includeHookCategory = true;
+        assertTrue(Utils.hasEnabledCategory(settings));
+        settings.includeHookCategory = false;
         settings.includeFillerCategory = true;
+        assertTrue(Utils.hasEnabledCategory(settings));
         settings.includePreviewCategory = true;
         settings.includeMusicCategory = true;
         settings.includeSelfPromoCategory = true;
@@ -75,6 +92,7 @@ class UtilsTest {
         settings.includeOutroCategory = true;
         settings.includeIntroCategory = true;
         settings.includeSponsorCategory = true;
+        settings.includeHookCategory = true;
 
         for (final SegmentCategory category : new SegmentCategory[]{
                 SegmentCategory.SPONSOR, SegmentCategory.INTRO,
@@ -86,4 +104,23 @@ class UtilsTest {
         }
     }
 
+    
+    @Test
+    void normalizeSegmentApiUrlAddsMissingApiSuffix() {
+        assertEquals("https://default.invalid/api/",
+                Utils.normalizeSegmentApiUrl(null, "https://default.invalid/api/"));
+        assertEquals("https://custom.invalid/api/",
+                Utils.normalizeSegmentApiUrl("https://custom.invalid",
+                        "https://default.invalid/api/"));
+        assertEquals("https://custom.invalid/api/",
+                Utils.normalizeSegmentApiUrl("https://custom.invalid/api",
+                        "https://default.invalid/api/"));
+        assertEquals("https://custom.invalid/api/",
+                Utils.normalizeSegmentApiUrl("https://custom.invalid/api///",
+                        "https://default.invalid/api/"));
+        assertEquals("https://custom.invalid/v2/api/",
+                Utils.normalizeSegmentApiUrl("https://custom.invalid/v2",
+                        "https://default.invalid/api/"));
+        assertNull(Utils.normalizeSegmentApiUrl(null, null));
     }
+}

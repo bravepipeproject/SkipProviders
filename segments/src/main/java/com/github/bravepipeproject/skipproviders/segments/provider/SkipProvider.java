@@ -3,6 +3,8 @@ package com.github.bravepipeproject.skipproviders.segments.provider;
 import com.github.bravepipeproject.skipproviders.common.Fetcher;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
+import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
+import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
 
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
@@ -36,38 +38,50 @@ public interface SkipProvider {
     }
 
     /**
-     * Resolves the API base URL this provider will actually use for the
-     * given settings: the user-supplied one when set, otherwise
-     * {@link #defaultApiUrl()}. Intended for settings screens and
-     * diagnostics that display the active endpoint; fetching applies the
-     * same rule internally.
+     * Resolves the normalized API base URL this provider will actually
+     * use for the given settings: the user-supplied one when set,
+     * otherwise {@link #defaultApiUrl()}; trimmed and guaranteed to end
+     * with {@code /api/} via
+     * {@link Utils#normalizeSegmentApiUrl(String, String)}. Intended for
+     * settings screens and diagnostics that display the active endpoint.
      *
      * @return the effective API base URL, or {@code null} when neither
      *         the settings nor the provider supply one
      */
     default String effectiveApiUrl(final SegmentApiSettings settings) {
-        if (settings != null && settings.apiUrl != null && !settings.apiUrl.isEmpty()) {
-            return settings.apiUrl;
-        }
-        return defaultApiUrl();
+        return Utils.normalizeSegmentApiUrl(
+                settings == null ? null : settings.apiUrl, defaultApiUrl());
     }
 
     /**
-     * Fetches the segments for one video from this provider.
+     * Fetches segments and reports the outcome, distinguishing no
+     * segments from disabled/unsupported/failed fetches. This is the
+     * preferred method for new callers.
      *
      * @param serviceId the host extractor's service ID, stamped onto the
      *                  returned segments (this library does not interpret it)
      * @param videoId   the service-native video ID
-     * @param settings  API URL (provider default when null/empty), user ID,
-     *                  and per-category include flags
+     * @param settings  API URL (provider default when null/empty or
+     *                  missing the {@code /api} suffix), user ID, and
+     *                  per-category include flags
      * @param fetcher   transport supplied by the host application
-     * @return the segments, or an empty array when none are available, the
-     *         provider is unreachable, or the response cannot be parsed
      */
-    VideoSegment[] fetch(int serviceId,
-                                String videoId,
-                                SegmentApiSettings settings,
-                                Fetcher fetcher) throws UnsupportedEncodingException;
+    SegmentFetchResult fetchResult(int serviceId,
+                                   String videoId,
+                                   SegmentApiSettings settings,
+                                   Fetcher fetcher);
+
+    /**
+     * Legacy convenience for {@link #fetchResult}: returns the segments on
+     * success and an empty array on any non-success status.
+     */
+    default VideoSegment[] fetch(final int serviceId,
+                                        final String videoId,
+                                        final SegmentApiSettings settings,
+                                        final Fetcher fetcher)
+            throws UnsupportedEncodingException {
+        return fetchResult(serviceId, videoId, settings, fetcher).segments;
+    }
 
     /**
      * Submits a new segment. Providers without a submission endpoint keep

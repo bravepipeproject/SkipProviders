@@ -74,20 +74,29 @@ Rumble), so fetch access goes through the provider layer:
 // auto-registered; hosts wire other services once at startup, e.g.
 // SkipProviders.registerServiceId(ServiceList.Rumble.getServiceId(),
 //         new MuxCutProvider());
-VideoSegment[] segments = SkipProviders.getSegments(
+SegmentFetchResult result = SkipProviders.getSegmentsResult(
         serviceId, videoId, settings, fetcher);
+// result.status: SUCCESS (segments may be empty), DISABLED,
+// UNSUPPORTED_SERVICE, or FAILED (result.error has the cause).
+// The legacy array-returning getSegments(...) still exists.
 ```
 
 Providers normalize their backend's responses (times, categories,
 UUIDs, actions, category filtering) into `VideoSegment`s, so
-clients only ever deal with one model. When the settings carry no API
-URL, each provider falls back to its built-in default;
+clients only ever deal with one model. API URLs are normalized
+(trimmed, trailing slashes, guaranteed `/api/` for segment providers)
+with the provider's built-in default when the settings carry none;
 `SkipProviders.effectiveApiUrl(serviceId, settings)` (and
-`ReturnYouTubeDislikeClient.effectiveApiUrl(settings)`) expose the URL
-that will actually be used, for settings screens and diagnostics.
-`SponsorBlockProtocolClient`
-remains the direct SponsorBlock-protocol client used by the YouTube
-provider. See `SYNCING.md` for backend details and sync procedure.
+`ReturnYouTubeDislikeClient.effectiveApiUrl(settings)`) expose the same
+resolved URL that requests use.
+
+`MuxCutProvider` retries transient transport and parse failures under a
+`RetryPolicy` (attempts, pause, total wall-clock budget; default
+`MuxCutProvider.DEFAULT_RETRY_POLICY` = 5 attempts, 10 s pauses, 60 s
+budget). Per-request HTTP timeouts belong to the host's `Fetcher`.
+`SponsorBlockProtocolClient` remains the direct SponsorBlock-protocol
+client used by the YouTube provider. See `SYNCING.md` for backend
+details and sync procedure.
 
 ## ReturnYouTubeDislike
 

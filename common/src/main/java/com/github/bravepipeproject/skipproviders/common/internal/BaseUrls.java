@@ -1,8 +1,5 @@
 package com.github.bravepipeproject.skipproviders.common.internal;
 
-import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
-import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
-
 /**
  * Base-URL resolution shared by the segments and ratings modules.
  *
@@ -15,45 +12,19 @@ public final class BaseUrls {
     }
 
     /**
-     * @return whether the category is enabled in the settings (the
-     *         client-side equivalent of the category list
-     *         {@link SponsorBlockProtocolClient} sends to the SponsorBlock
-     *         server, for providers that cannot filter server-side)
+     * Resolves and normalizes a plain base URL (used by the
+     * ReturnYouTubeDislike client, whose API has no {@code /api} suffix):
+     * trims whitespace, falls back to {@code defaultApiUrl} when the
+     * supplied value is absent/blank, strips trailing slashes and appends
+     * exactly one {@code /}.
+     *
+     * @return the normalized base URL, or {@code null} when neither input
+     *         has a usable value
      */
-    static boolean isEnabled(final SegmentCategory category,
-                             final SegmentApiSettings settings) {
-        if (category == null || settings == null) {
-            return false;
-        }
-        switch (category) {
-            case SPONSOR:
-                return settings.includeSponsorCategory;
-            case INTRO:
-                return settings.includeIntroCategory;
-            case OUTRO:
-                return settings.includeOutroCategory;
-            case INTERACTION:
-                return settings.includeInteractionCategory;
-            case HIGHLIGHT:
-                return settings.includeHighlightCategory;
-            case SELF_PROMO:
-                return settings.includeSelfPromoCategory;
-            case NON_MUSIC:
-                return settings.includeMusicCategory;
-            case PREVIEW:
-                return settings.includePreviewCategory;
-            case FILLER:
-                return settings.includeFillerCategory;
-            case HOOK:
-                return settings.includeHookCategory;
-            default:
-                return false;
-        }
-    }
-
     public static String normalizeBaseUrl(final String apiUrl, final String defaultApiUrl) {
-        final String base = apiUrl == null || apiUrl.isEmpty() ? defaultApiUrl : apiUrl;
-        return base.endsWith("/") ? base : base + "/";
+        final String supplied = apiUrl == null ? "" : apiUrl.trim();
+        final String base = supplied.isEmpty() ? defaultApiUrl : supplied;
+        return stripTrailingSlashes(base);
     }
 
     private static String stripTrailingSlashes(final String value) {

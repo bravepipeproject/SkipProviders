@@ -38,6 +38,10 @@ import java.util.Map;
  *       instead of a per-service lookup, so additional providers (for
  *       example a SponsorBlock-compatible database for another service) can
  *       be plugged in by the caller.</li>
+ *   <li>A package-private {@code getSegmentsOrThrow} variant was added
+ *       locally so providers can expose transport/parse failures through
+ *       {@link SegmentFetchResult}; the public {@code getSegments} keeps
+ *       upstream's empty-array-on-failure behavior.</li>
  *   <li>Submit/vote return the response body {@code String} instead of the
  *       extractor {@code Response} type.</li>
  * </ul>
@@ -78,6 +82,29 @@ public final class SponsorBlockProtocolClient {
                                                     final boolean includeUserAgentParam,
                                                     final Map<String, String> headers)
             throws UnsupportedEncodingException {
+        try {
+            return getSegmentsOrThrow(serviceId, videoId, apiSettings, fetcher,
+                    includeUserAgentParam, headers);
+        } catch (final IOException | JsonParserException e) {
+            return new VideoSegment[0];
+        }
+    }
+
+    /**
+     * Failure-propagating variant of {@link #getSegments(int, String,
+     * SegmentApiSettings, Fetcher, boolean, Map)}, added locally (not
+     * upstream) so providers can report transport and parse failures in a
+     * {@link SegmentFetchResult}. Configuration guards (null videoId or
+     * fetcher, missing API URL, no enabled categories) still return an
+     * empty array rather than throwing.
+     */
+    public static VideoSegment[] getSegmentsOrThrow(final int serviceId,
+                                                    String videoId,
+                                                    final SegmentApiSettings apiSettings,
+                                                    final Fetcher fetcher,
+                                                    final boolean includeUserAgentParam,
+                                                    final Map<String, String> headers)
+            throws IOException, JsonParserException {
         if (videoId == null || apiSettings == null || fetcher == null
                 || apiSettings.apiUrl == null || apiSettings.apiUrl.isEmpty()) {
             return new VideoSegment[0];
@@ -140,20 +167,9 @@ public final class SponsorBlockProtocolClient {
                 + "&actionTypes=" + actionParams
                 + (includeUserAgentParam ? "&userAgent=Mozilla/5.0" : "");
 
-        JsonArray responseArray = null;
-
-        try {
-            final String responseBody = headers == null
-                    ? fetcher.get(url) : fetcher.get(url, headers);
-
-            responseArray = JsonParser.array().from(responseBody);
-        } catch (IOException | JsonParserException e) {
-            // ignored
-        }
-
-        if (responseArray == null) {
-            return new VideoSegment[0];
-        }
+        final String responseBody = headers == null
+                ? fetcher.get(url) : fetcher.get(url, headers);
+        final JsonArray responseArray = JsonParser.array().from(responseBody);
 
         final ArrayList<VideoSegment> result = new ArrayList<>();
 

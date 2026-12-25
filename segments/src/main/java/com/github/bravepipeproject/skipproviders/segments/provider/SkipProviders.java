@@ -3,6 +3,7 @@ package com.github.bravepipeproject.skipproviders.segments.provider;
 import com.github.bravepipeproject.skipproviders.common.Fetcher;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
+import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 
 import java.io.UnsupportedEncodingException;
 import java.util.concurrent.ConcurrentHashMap;
@@ -134,34 +135,69 @@ public final class SkipProviders {
     }
 
     /**
+     * Fetches segments for one video, routed by extractor service ID,
+     * reporting the outcome in a {@link SegmentFetchResult}: success
+     * (possibly with zero segments), disabled settings, unsupported
+     * service, or failure with a cause. This is the preferred entry point
+     * for new callers; the array-returning overload below remains for
+     * compatibility.
+     */
+    public static SegmentFetchResult getSegmentsResult(
+            final int serviceId,
+            final String videoId,
+            final SegmentApiSettings settings,
+            final Fetcher fetcher) {
+        final SkipProvider provider = getProvider(serviceId);
+        if (provider == null) {
+            return SegmentFetchResult.unsupportedService();
+        }
+        return provider.fetchResult(serviceId, videoId, settings, fetcher);
+    }
+
+    /**
+     * Platform-key variant of {@link #getSegmentsResult(int, String,
+     * SegmentApiSettings, Fetcher)} for hosts without extractor
+     * service IDs. The given {@code serviceId} is only stamped onto the
+     * returned segments.
+     */
+    public static SegmentFetchResult getSegmentsResult(
+            final String platform,
+            final int serviceId,
+            final String videoId,
+            final SegmentApiSettings settings,
+            final Fetcher fetcher) {
+        final SkipProvider provider = getProvider(platform);
+        if (provider == null) {
+            return SegmentFetchResult.unsupportedService();
+        }
+        return provider.fetchResult(serviceId, videoId, settings, fetcher);
+    }
+
+    /**
      * Fetches segments for one video, routed by extractor service ID.
      * This is the intended entry point for extractor-based clients
      * (for example BravePipe passing {@code StreamInfo.getServiceId()}):
-     * they never differentiate between services/backends.
+     * they never differentiate between services/backends. Prefer
+     * {@link #getSegmentsResult(int, String, SegmentApiSettings,
+     * Fetcher)} when the caller needs to distinguish failures from "no
+     * segments".
      *
-     * @return the segments, or an empty array when no provider serves
-     *         the service ID
+     * @return the segments, or an empty array on any non-success status
      */
     public static VideoSegment[] getSegments(final int serviceId,
                                                     final String videoId,
                                                     final SegmentApiSettings settings,
                                                     final Fetcher fetcher)
             throws UnsupportedEncodingException {
-        final SkipProvider provider = getProvider(serviceId);
-        if (provider == null) {
-            return new VideoSegment[0];
-        }
-        return provider.fetch(serviceId, videoId, settings, fetcher);
+        return getSegmentsResult(serviceId, videoId, settings, fetcher).segments;
     }
 
     /**
      * Platform-key variant of {@link #getSegments(int, String,
      * SegmentApiSettings, Fetcher)} for hosts without extractor
-     * service IDs. The given {@code serviceId} is only stamped onto the
-     * returned segments.
+     * service IDs.
      *
-     * @return the segments, or an empty array when no provider is
-     *         registered for the platform
+     * @return the segments, or an empty array on any non-success status
      */
     public static VideoSegment[] getSegments(final String platform,
                                                     final int serviceId,
@@ -169,10 +205,6 @@ public final class SkipProviders {
                                                     final SegmentApiSettings settings,
                                                     final Fetcher fetcher)
             throws UnsupportedEncodingException {
-        final SkipProvider provider = getProvider(platform);
-        if (provider == null) {
-            return new VideoSegment[0];
-        }
-        return provider.fetch(serviceId, videoId, settings, fetcher);
+        return getSegmentsResult(platform, serviceId, videoId, settings, fetcher).segments;
     }
 }

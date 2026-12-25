@@ -5,6 +5,7 @@ import com.github.bravepipeproject.skipproviders.segments.SegmentAction;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
 import com.github.bravepipeproject.skipproviders.segments.VideoSegment;
+import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
 
 import com.grack.nanojson.JsonArray;
@@ -13,10 +14,10 @@ import com.grack.nanojson.JsonParser;
 import com.grack.nanojson.JsonParserException;
 
 import java.io.IOException;
-import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * MuxCut (megacut-web.onrender.com) provider for Rumble segments.
@@ -56,13 +57,19 @@ import java.util.List;
  * ({@code POST segment-sets}) has not been confirmed with the MuxCut
  * maintainer yet, and no voting endpoint is known.</p>
  *
- * <p>Requests are retried a few times with pauses in between: the hosted
- * instance runs on a free tier that sleeps when idle, so cold-start
- * requests commonly fail transiently (502/503) before succeeding.</p>
+ * <p>Requests are retried under a {@link RetryPolicy} (default
+ * {@link #DEFAULT_RETRY_POLICY}: 5 attempts, 10 s pauses, 60 s total
+ * budget) covering both transport and parse failures: the hosted instance
+ * runs on a free tier that sleeps when idle, so cold-start requests
+ * commonly fail transiently (502/503 or an HTML wake page) before
+ * succeeding. Per-request timeouts belong to the host's {@link Fetcher}.</p>
  */
 public final class MuxCutProvider implements SkipProvider {
 
     public static final String DEFAULT_API_URL = "https://megacut-web.onrender.com/api/";
+
+    public static final RetryPolicy DEFAULT_RETRY_POLICY =
+            new RetryPolicy(5, 10_000L, 60_000L);
 
     private static final String PLATFORM_VALUE = "rumble";
 
@@ -83,27 +90,31 @@ public final class MuxCutProvider implements SkipProvider {
 
     private static final String STATUS_APPROVED = "approved";
 
-    private static final int MAX_ATTEMPTS = 5;
-    private static final long RETRY_DELAY_MS = 10_000L;
     private static final long DEFAULT_VARIANT = 1L;
     private static final double MILLIS_PER_SECOND = 1000.0;
 
-    /**
-     * Pause between retry attempts. Seam for tests so retry behavior can
-     * be verified without real delays.
-     */
-    interface Sleeper {
-        void sleep(long millis) throws InterruptedException;
-    }
-
-    private final Sleeper sleeper;
+    private final RetryPolicy retryPolicy;
+    private final Retry.Sleeper sleeper;
+    private final Retry.Clock clock;
 
     public MuxCutProvider() {
-        this(Thread::sleep);
+        this(DEFAULT_RETRY_POLICY, Thread::sleep, System::nanoTime);
     }
 
-    MuxCutProvider(final Sleeper sleeper) {
-        this.sleeper = sleeper;
+    public MuxCutProvider(final RetryPolicy retryPolicy) {
+        this(retryPolicy, Thread::sleep, System::nanoTime);
+    }
+
+    MuxCutProvider(final Retry.Sleeper sleeper) {
+        this(DEFAULT_RETRY_POLICY, sleeper, System::nanoTime);
+    }
+
+    MuxCutProvider(final RetryPolicy retryPolicy,
+                   final Retry.Sleeper sleeper,
+                   final Retry.Clock clock) {
+        this.retryPolicy = Objects.requireNonNull(retryPolicy);
+        this.sleeper = Objects.requireNonNull(sleeper);
+        this.clock = Objects.requireNonNull(clock);
     }
 
     @Override
@@ -117,49 +128,60 @@ public final class MuxCutProvider implements SkipProvider {
     }
 
     @Override
-    public VideoSegment[] fetch(final int serviceId,
-                                       final String videoId,
-                                       final SegmentApiSettings settings,
-                                       final Fetcher fetcher)
-            throws UnsupportedEncodingException {
-        if (videoId == null || settings == null || fetcher == null) {
-            return new VideoSegment[0];
+    public SegmentFetchResult fetchResult(final int serviceId,
+                                          final String videoId,
+                                          final SegmentApiSettings settings,
+                                          final Fetcher fetcher) {
+        if (settings == null || !Utils.hasEnabledCategory(settings)) {
+            return SegmentFetchResult.disabled();
+        }
+        if (videoId == null || fetcher == null) {
+            return SegmentFetchResult.failed(new IllegalArgumentException(
+                    "videoId and fetcher are required"));
         }
 
         final String cleanVideoId = videoId.split("\\?")[0];
-        final String baseUrl = Utils.normalizeBaseUrl(settings.apiUrl, DEFAULT_API_URL);
+        final String baseUrl =
+                Utils.normalizeSegmentApiUrl(settings.apiUrl, DEFAULT_API_URL);
+        if (baseUrl == null) {
+            return SegmentFetchResult.disabled();
+        }
 
         final JsonArray sets;
         try {
             final String listUrl = baseUrl + PATH_SEGMENT_SETS + "?" + QUERY_PLATFORM + "="
                     + PLATFORM_VALUE + "&" + QUERY_SEARCH + "="
                     + Utils.encodeUrlUtf8(cleanVideoId);
-            sets = JsonParser.array().from(getWithRetry(fetcher, listUrl));
-        } catch (IOException | JsonParserException e) {
-            return new VideoSegment[0];
+            sets = Retry.run(retryPolicy, sleeper, clock,
+                    () -> JsonParser.array().from(fetcher.get(listUrl)));
+        } catch (final IOException | JsonParserException e) {
+            return SegmentFetchResult.failed(e);
         }
 
         final JsonObject chosen = chooseSet(sets, cleanVideoId);
         if (chosen == null) {
-            return new VideoSegment[0];
+            return SegmentFetchResult.success(new VideoSegment[0]);
         }
 
         JsonArray segmentArray = segmentsOf(chosen);
         if (segmentArray == null) {
             final String setId = chosen.getString(KEY_ID);
             if (setId == null) {
-                return new VideoSegment[0];
+                return SegmentFetchResult.failed(new IllegalStateException(
+                        "MuxCut set has no id"));
             }
             try {
                 final String detailUrl = baseUrl + PATH_SEGMENT_SETS + "/"
                         + Utils.encodeUrlUtf8(setId);
-                final JsonObject detail = JsonParser.object().from(getWithRetry(fetcher, detailUrl));
+                final JsonObject detail = Retry.run(retryPolicy, sleeper, clock,
+                        () -> JsonParser.object().from(fetcher.get(detailUrl)));
                 segmentArray = segmentsOf(detail);
-            } catch (IOException | JsonParserException e) {
-                return new VideoSegment[0];
+            } catch (final IOException | JsonParserException e) {
+                return SegmentFetchResult.failed(e);
             }
             if (segmentArray == null) {
-                return new VideoSegment[0];
+                return SegmentFetchResult.failed(new IllegalStateException(
+                        "MuxCut set has no segments array"));
             }
         }
 
@@ -183,7 +205,8 @@ public final class MuxCutProvider implements SkipProvider {
                     setId + "-" + i, startTime, endTime, category, action, serviceId));
         }
 
-        return sortedCopy(result).toArray(new VideoSegment[0]);
+        return SegmentFetchResult.success(
+                sortedCopy(result).toArray(new VideoSegment[0]));
     }
 
     private static JsonObject chooseSet(final JsonArray sets, final String videoId) {
@@ -237,26 +260,6 @@ public final class MuxCutProvider implements SkipProvider {
         }
         final String embedUrl = candidate.getString(KEY_EMBED_URL);
         return embedUrl != null && embedUrl.contains("/embed/" + videoId + "/");
-    }
-
-    private String getWithRetry(final Fetcher fetcher, final String url) throws IOException {
-        IOException lastFailure = null;
-        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            try {
-                return fetcher.get(url);
-            } catch (final IOException e) {
-                lastFailure = e;
-                if (attempt < MAX_ATTEMPTS) {
-                    try {
-                        sleeper.sleep(RETRY_DELAY_MS);
-                    } catch (final InterruptedException interrupted) {
-                        Thread.currentThread().interrupt();
-                        throw new IOException("Interrupted while retrying " + url, interrupted);
-                    }
-                }
-            }
-        }
-        throw lastFailure;
     }
 
     private static JsonArray segmentsOf(final JsonObject object) {
