@@ -17,6 +17,7 @@ import java.io.IOException;
 public final class SponsorBlockServerProvider implements SkipProvider {
 
     public static final String DEFAULT_API_URL = "https://sponsor.ajay.app/api/";
+    public static final int DEFAULT_TIMEOUT_SECONDS = 3;
 
     @Override
     public String platform() {
@@ -29,12 +30,17 @@ public final class SponsorBlockServerProvider implements SkipProvider {
     }
 
     @Override
+    public int timeoutSeconds() {
+        return DEFAULT_TIMEOUT_SECONDS;
+    }
+
+    @Override
     public SegmentFetchResult fetchResult(final int serviceId,
                                           final String videoId,
                                           final SegmentApiSettings settings,
                                           final Fetcher fetcher) {
         return Utils.fetchViaHelper(serviceId, videoId, settings, fetcher,
-                DEFAULT_API_URL, true, null);
+                DEFAULT_API_URL, true, null, DEFAULT_TIMEOUT_SECONDS);
     }
 
     @Override
@@ -45,7 +51,8 @@ public final class SponsorBlockServerProvider implements SkipProvider {
         final SegmentApiSettings effective =
                 Utils.withNormalizedApiUrl(settings, DEFAULT_API_URL);
         return SponsorBlockProtocolClient.submitVideoSegment(
-                videoId, segment, effective.apiUrl, effective.userId, fetcher);
+                videoId, segment, effective.apiUrl, effective.userId, fetcher,
+                true, null, timeoutSeconds());
     }
 
     @Override
@@ -56,6 +63,7 @@ public final class SponsorBlockServerProvider implements SkipProvider {
         final SegmentApiSettings effective =
                 Utils.withNormalizedApiUrl(settings, DEFAULT_API_URL);
         return SponsorBlockProtocolClient.submitVideoSegmentVote(
-                uuid, effective.apiUrl, vote, effective.userId, fetcher);
+                uuid, effective.apiUrl, vote, effective.userId, fetcher,
+                null, timeoutSeconds());
     }
 }

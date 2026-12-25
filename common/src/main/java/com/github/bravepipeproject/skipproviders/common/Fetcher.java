@@ -65,4 +65,39 @@ public interface Fetcher {
         throw new UnsupportedOperationException(
                 "Fetcher does not support custom headers; override post(String, Map)");
     }
+
+    /**
+     * GET with a timeout hint supplied by the provider (seconds; 0 means
+     * no hint). Implementations that support per-request timeouts
+     * override this (BravePipe maps it to its custom-timeout interceptor);
+     * the default delegates to {@link #get(String)}.
+     */
+    default String get(final String url, final int timeoutSeconds) throws IOException {
+        return get(url);
+    }
+
+    /**
+     * POST with a timeout hint; see {@link #get(String, int)}.
+     */
+    default String post(final String url, final int timeoutSeconds) throws IOException {
+        return post(url);
+    }
+
+    /**
+     * GET with additional headers and a timeout hint; see
+     * {@link #get(String, int)} and {@link #get(String, Map)}.
+     */
+    default String get(final String url, final Map<String, String> headers,
+                       final int timeoutSeconds) throws IOException {
+        return get(url, headers);
+    }
+
+    /**
+     * POST with additional headers and a timeout hint; see
+     * {@link #get(String, Map, int)}.
+     */
+    default String post(final String url, final Map<String, String> headers,
+                        final int timeoutSeconds) throws IOException {
+        return post(url, headers);
+    }
 }

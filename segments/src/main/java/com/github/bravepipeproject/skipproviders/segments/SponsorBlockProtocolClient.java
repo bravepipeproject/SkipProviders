@@ -84,7 +84,7 @@ public final class SponsorBlockProtocolClient {
             throws UnsupportedEncodingException {
         try {
             return getSegmentsOrThrow(serviceId, videoId, apiSettings, fetcher,
-                    includeUserAgentParam, headers);
+                    includeUserAgentParam, headers, 0);
         } catch (final IOException | JsonParserException e) {
             return new VideoSegment[0];
         }
@@ -103,7 +103,8 @@ public final class SponsorBlockProtocolClient {
                                                     final SegmentApiSettings apiSettings,
                                                     final Fetcher fetcher,
                                                     final boolean includeUserAgentParam,
-                                                    final Map<String, String> headers)
+                                                    final Map<String, String> headers,
+                                                    final int timeoutSeconds)
             throws IOException, JsonParserException {
         if (videoId == null || apiSettings == null || fetcher == null
                 || apiSettings.apiUrl == null || apiSettings.apiUrl.isEmpty()) {
@@ -167,8 +168,14 @@ public final class SponsorBlockProtocolClient {
                 + "&actionTypes=" + actionParams
                 + (includeUserAgentParam ? "&userAgent=Mozilla/5.0" : "");
 
-        final String responseBody = headers == null
-                ? fetcher.get(url) : fetcher.get(url, headers);
+        final String responseBody;
+        if (headers == null) {
+            responseBody = timeoutSeconds > 0
+                    ? fetcher.get(url, timeoutSeconds) : fetcher.get(url);
+        } else {
+            responseBody = timeoutSeconds > 0
+                    ? fetcher.get(url, headers, timeoutSeconds) : fetcher.get(url, headers);
+        }
         final JsonArray responseArray = JsonParser.array().from(responseBody);
 
         final ArrayList<VideoSegment> result = new ArrayList<>();
@@ -232,6 +239,20 @@ public final class SponsorBlockProtocolClient {
             final boolean includeUserAgentParam,
             final Map<String, String> headers)
             throws IOException {
+        return submitVideoSegment(videoId, segment, apiUrl, userId, fetcher,
+                includeUserAgentParam, headers, 0);
+    }
+
+    public static String submitVideoSegment(
+            String videoId,
+            final VideoSegment segment,
+            final String apiUrl,
+            final String userId,
+            final Fetcher fetcher,
+            final boolean includeUserAgentParam,
+            final Map<String, String> headers,
+            final int timeoutSeconds)
+            throws IOException {
         if (segment.category == SegmentCategory.PENDING) {
             return null;
         }
@@ -255,7 +276,7 @@ public final class SponsorBlockProtocolClient {
                 + "&userID=" + userId
                 + (includeUserAgentParam ? "&userAgent=SkipProviders/1.0.0" : "")
                 + "&actionType=" + actionType;
-        return headers == null ? fetcher.post(url) : fetcher.post(url, headers);
+        return post(fetcher, url, headers, timeoutSeconds);
     }
 
     public static String submitVideoSegmentVote(final String uuid,
@@ -274,11 +295,36 @@ public final class SponsorBlockProtocolClient {
                                                        final Fetcher fetcher,
                                                        final Map<String, String> headers)
             throws IOException {
+        return submitVideoSegmentVote(uuid, apiUrl, vote, userId, fetcher,
+                headers, 0);
+    }
+
+    public static String submitVideoSegmentVote(final String uuid,
+                                                final String apiUrl,
+                                                final int vote,
+                                                final String userId,
+                                                final Fetcher fetcher,
+                                                final Map<String, String> headers,
+                                                final int timeoutSeconds)
+            throws IOException {
         final String url = apiUrl + "voteOnSponsorTime?"
                 + "UUID=" + uuid
                 + "&userID=" + userId
                 + "&type=" + vote;
 
-        return headers == null ? fetcher.post(url) : fetcher.post(url, headers);
+        return post(fetcher, url, headers, timeoutSeconds);
+    }
+
+    private static String post(final Fetcher fetcher,
+                               final String url,
+                               final Map<String, String> headers,
+                               final int timeoutSeconds) throws IOException {
+        if (headers == null) {
+            return timeoutSeconds > 0
+                    ? fetcher.post(url, timeoutSeconds) : fetcher.post(url);
+        }
+        return timeoutSeconds > 0
+                ? fetcher.post(url, headers, timeoutSeconds)
+                : fetcher.post(url, headers);
     }
 }

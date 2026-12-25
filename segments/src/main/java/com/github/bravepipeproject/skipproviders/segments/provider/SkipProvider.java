@@ -53,6 +53,16 @@ public interface SkipProvider {
     }
 
     /**
+     * Per-request timeout hint in seconds passed to {@link Fetcher}
+     * timeout overloads (0 = no hint; the Fetcher's own default applies).
+     * Providers set this so callers do not need to know which backend
+     * timeout is appropriate for a service.
+     */
+    default int timeoutSeconds() {
+        return 0;
+    }
+
+    /**
      * Fetches segments and reports the outcome, distinguishing no
      * segments from disabled/unsupported/failed fetches.
      *

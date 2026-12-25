@@ -92,7 +92,12 @@ resolved URL that requests use.
 `MuxCutProvider` retries transient transport and parse failures under a
 `RetryPolicy` (attempts, pause, total wall-clock budget; default
 `MuxCutProvider.DEFAULT_RETRY_POLICY` = 5 attempts, 10 s pauses, 60 s
-budget). Per-request HTTP timeouts belong to the host's `Fetcher`.
+budget). Providers pass a per-service timeout hint (`timeoutSeconds()`;
+3 s SponsorBlock server/Bilibili, 30 s MuxCut) to `Fetcher` timeout
+overloads (`get/post(url[, headers], timeoutSeconds)`); the default
+overloads delegate to non-timeout methods, so hosts can honor the hint
+(e.g. via a custom-timeout interceptor) or fall back to their transport
+default.
 `SponsorBlockProtocolClient` remains the direct SponsorBlock-protocol
 client used by the YouTube provider. See `SYNCING.md` for backend
 details and sync procedure.
@@ -125,6 +130,40 @@ returnyoutubedislikeapi.com (fetch-only; no vote registration). Like the
 segment providers, its API URL defaults to
 `https://returnyoutubedislikeapi.com/` when the settings carry none, so
 a user-supplied URL in settings always wins.
+
+## Known limitations / deliberate gaps
+
+- **MuxCut**: fetch only; `submitSegment`/`voteSegment` throw
+  `UnsupportedOperationException` (no confirmed submit format/voting
+  endpoint). Default `bsbsb.top` Bilibili backend is currently unavailable
+  upstream; its API URL stays overridable.
+- **ReturnYouTubeDislike**: fetch-only (`getInfo`/`getDislikes`, no vote
+  registration, no caching); returns `null`/`-1` on failure.
+- **No skip decision in the library**: there is no chain grouping of
+  adjacent segments and no pure `SkipDecider` (given progress + per-category
+  modes + rewind -> skip target); hosts such as BravePipe's players decide
+  when and how to seek. (This was discussed but never created in the repo.)
+- **Retry/timeout**: only `MuxCutProvider` retries (via `RetryPolicy`);
+  the budget covers pauses and retry waiting, not cancelling an in-flight
+  request. Per-request timeouts belong to the host `Fetcher` (timeout hints:
+  SponsorBlock/Bilibili 3 s, MuxCut 30 s). Public direct
+  `SponsorBlockProtocolClient` submit/vote methods do not take a timeout
+  hint; they use the Fetcher's default.
+- **Direct helper API** (`SponsorBlockProtocolClient.getSegments`,
+  `submitVideoSegment`, `submitVideoSegmentVote`): the
+  adapted upstream-shaped public static API. `getSegments` returns an empty
+  array on failure and declares `UnsupportedEncodingException`, with no
+  result status/caching; providers use package-private `getSegmentsOrThrow`
+  and timeout-aware overloads internally. Prefer the `SkipProviders`
+  facade for new callers.
+- **Cache**: optional and off by default; storage, expiry enforcement,
+  thread-safety and bounded eviction are the host's responsibility. Only
+  `SUCCESS` results are cached; in-flight coalescing only runs while a cache
+  is installed; `clearCache()` does not cancel an in-flight request.
+- **Global configuration**: `SkipProviders` registry and cache/policy are
+  static process-wide; registration is only via
+  `registerServiceId(serviceId, provider)`. Platform-key overloads remain as
+  secondary API for hosts without extractor service IDs.
 
 ## License
 

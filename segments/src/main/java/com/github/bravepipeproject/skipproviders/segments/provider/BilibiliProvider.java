@@ -40,6 +40,7 @@ import java.util.Map;
 public final class BilibiliProvider implements SkipProvider {
 
     public static final String DEFAULT_API_URL = "https://bsbsb.top/api/";
+    public static final int DEFAULT_TIMEOUT_SECONDS = 3;
     public static final String ORIGIN_HEADER_VALUE = "SkipProviders";
 
     private static final Map<String, String> HEADERS =
@@ -56,12 +57,17 @@ public final class BilibiliProvider implements SkipProvider {
     }
 
     @Override
+    public int timeoutSeconds() {
+        return DEFAULT_TIMEOUT_SECONDS;
+    }
+
+    @Override
     public SegmentFetchResult fetchResult(final int serviceId,
                                           final String videoId,
                                           final SegmentApiSettings settings,
                                           final Fetcher fetcher) {
         return Utils.fetchViaHelper(serviceId, videoId, settings, fetcher,
-                DEFAULT_API_URL, false, HEADERS);
+                DEFAULT_API_URL, false, HEADERS, DEFAULT_TIMEOUT_SECONDS);
     }
 
     @Override
@@ -72,7 +78,8 @@ public final class BilibiliProvider implements SkipProvider {
         final SegmentApiSettings effective =
                 Utils.withNormalizedApiUrl(settings, DEFAULT_API_URL);
         return SponsorBlockProtocolClient.submitVideoSegment(
-                videoId, segment, effective.apiUrl, effective.userId, fetcher, false, HEADERS);
+                videoId, segment, effective.apiUrl, effective.userId, fetcher,
+                false, HEADERS, timeoutSeconds());
     }
 
     @Override
@@ -83,6 +90,7 @@ public final class BilibiliProvider implements SkipProvider {
         final SegmentApiSettings effective =
                 Utils.withNormalizedApiUrl(settings, DEFAULT_API_URL);
         return SponsorBlockProtocolClient.submitVideoSegmentVote(
-                uuid, effective.apiUrl, vote, effective.userId, fetcher, HEADERS);
+                uuid, effective.apiUrl, vote, effective.userId, fetcher,
+                HEADERS, timeoutSeconds());
     }
 }

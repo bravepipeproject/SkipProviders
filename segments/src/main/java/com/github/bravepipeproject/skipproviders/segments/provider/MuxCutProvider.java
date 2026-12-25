@@ -70,6 +70,7 @@ public final class MuxCutProvider implements SkipProvider {
 
     public static final RetryPolicy DEFAULT_RETRY_POLICY =
             new RetryPolicy(5, 10_000L, 60_000L);
+    public static final int DEFAULT_TIMEOUT_SECONDS = 30;
 
     private static final String PLATFORM_VALUE = "rumble";
 
@@ -128,6 +129,11 @@ public final class MuxCutProvider implements SkipProvider {
     }
 
     @Override
+    public int timeoutSeconds() {
+        return DEFAULT_TIMEOUT_SECONDS;
+    }
+
+    @Override
     public SegmentFetchResult fetchResult(final int serviceId,
                                           final String videoId,
                                           final SegmentApiSettings settings,
@@ -147,13 +153,14 @@ public final class MuxCutProvider implements SkipProvider {
             return SegmentFetchResult.disabled();
         }
 
+        final int timeout = timeoutSeconds();
         final JsonArray sets;
         try {
             final String listUrl = baseUrl + PATH_SEGMENT_SETS + "?" + QUERY_PLATFORM + "="
                     + PLATFORM_VALUE + "&" + QUERY_SEARCH + "="
                     + Utils.encodeUrlUtf8(cleanVideoId);
             sets = Retry.run(retryPolicy, sleeper, clock,
-                    () -> JsonParser.array().from(fetcher.get(listUrl)));
+                    () -> JsonParser.array().from(fetcher.get(listUrl, timeout)));
         } catch (final IOException | JsonParserException e) {
             return SegmentFetchResult.failed(e);
         }
@@ -174,7 +181,7 @@ public final class MuxCutProvider implements SkipProvider {
                 final String detailUrl = baseUrl + PATH_SEGMENT_SETS + "/"
                         + Utils.encodeUrlUtf8(setId);
                 final JsonObject detail = Retry.run(retryPolicy, sleeper, clock,
-                        () -> JsonParser.object().from(fetcher.get(detailUrl)));
+                        () -> JsonParser.object().from(fetcher.get(detailUrl, timeout)));
                 segmentArray = segmentsOf(detail);
             } catch (final IOException | JsonParserException e) {
                 return SegmentFetchResult.failed(e);
