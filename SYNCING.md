@@ -43,6 +43,7 @@ commit, and the local `Utils.isEnabled` gained the `HOOK` case.
 | `SponsorBlockServerProvider.java` | new local wrapper delegating to the helper above (timeout hint 3 s) | 60 |
 | `MuxCutProvider.java` | new local provider for MuxCut's REST API (not SponsorBlock-wire-compatible); submit/vote unsupported pending format confirmation; retries via `RetryPolicy`/`Retry`, timeout hint 30 s | 303 |
 | `SegmentFetchResult.java` | new local result type for `fetchResult`/`getSegmentsResult` (status + segments + error); Serializable for persistent host caches | 70 |
+| `SkipDecider.java` + `SkipDecision.java` | new local pure skip decision helper (SKIP-action segment containing progress -> target millis, forward/rewind; POI ignored) | 54 / 31 |
 | `SegmentCache.java` + `CachePolicy.java` | new local cache seam + TTL policy (library owns keys, orchestration, single-flight and success-only storage; host owns bounded storage/expiry) | 41 / 45 |
 | `RetryPolicy.java` + `Retry.java` | new local retry policy/budget (attempts, pause, total wall-clock budget) and shared retry loop (retries transport and parse failures) | 60 / 86 |
 

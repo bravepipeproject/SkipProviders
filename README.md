@@ -123,6 +123,21 @@ never cached. Cache failures never break fetching. `SegmentCache` stores
 to the host implementation. `SkipProviders.clearCache()` delegates to
 the installed cache's `clear()`.
 
+## Skip decisions
+
+```java
+SkipDecision decision = SkipDecider.decide(
+        segments, progressMillis, isRewind);
+if (decision.hasSegment()) {
+    seekTo(decision.targetMillis);
+    // decision.segment.category for UI/toast
+}
+```
+
+Forward seeks go to `ceil(endTime)`, rewind seeks to `ceil(startTime) - 1`
+(both clamped to 0). Hosts still keep their own last-target guard against
+seek loops and decide when to enable skipping.
+
 ## ReturnYouTubeDislike
 
 `ReturnYouTubeDislikeClient` fetches estimated dislike counts from
@@ -139,10 +154,13 @@ a user-supplied URL in settings always wins.
   upstream; its API URL stays overridable.
 - **ReturnYouTubeDislike**: fetch-only (`getInfo`/`getDislikes`, no vote
   registration, no caching); returns `null`/`-1` on failure.
-- **No skip decision in the library**: there is no chain grouping of
-  adjacent segments and no pure `SkipDecider` (given progress + per-category
-  modes + rewind -> skip target); hosts such as BravePipe's players decide
-  when and how to seek. (This was discussed but never created in the repo.)
+- **Skip decision**: `SkipDecider.decide(segments, progressMillis, isRewind)`
+  returns a `SkipDecision` (matching `SKIP` segment + target millis, or
+  `NONE`), so hosts do not duplicate skip logic. Only
+  `SegmentAction.SKIP` segments are auto-skipped (POI/highlight is
+  not); chain grouping of adjacent segments and per-category skip modes
+  are still not part of the library. Loop prevention (`lastSkipTarget`)
+  remains host state.
 - **Retry/timeout**: only `MuxCutProvider` retries (via `RetryPolicy`);
   the budget covers pauses and retry waiting, not cancelling an in-flight
   request. Per-request timeouts belong to the host `Fetcher` (timeout hints:
