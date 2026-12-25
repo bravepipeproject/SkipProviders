@@ -1,5 +1,7 @@
 package com.github.bravepipeproject.skipproviders.segments;
 
+import java.io.Serializable;
+
 /**
  * Outcome of a segment fetch: either an answer from the provider (which
  * may legitimately contain zero segments) or a reason why it was not
@@ -11,7 +13,9 @@ package com.github.bravepipeproject.skipproviders.segments;
  * with an empty array) from "disabled by settings", "no provider for the
  * service", and "fetch failed" (with {@link #error} as the cause).</p>
  */
-public final class SegmentFetchResult {
+public final class SegmentFetchResult implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     public enum Status {
         /** The provider answered; {@link #segments} may be empty. */

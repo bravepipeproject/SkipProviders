@@ -98,6 +98,27 @@ budget). Per-request HTTP timeouts belong to the host's `Fetcher`.
 client used by the YouTube provider. See `SYNCING.md` for backend
 details and sync procedure.
 
+## Caching (optional)
+
+Install a host-provided `SegmentCache` (bounded, thread-safe, TTL-enforcing)
+and the library handles key derivation, cache lookup/store and concurrent
+in-flight coalescing:
+
+```java
+SkipProviders.setCache(myCache, CachePolicy.DEFAULT); // 6 h positive, 15 min empty
+// SkipProviders.clearCache(); install null to disable (default)
+```
+
+Keys include a schema version, provider platform, `serviceId`, cleaned
+video ID, normalized API URL and the exact enabled-category mask, so
+settings changes never serve stale filtered segments. Only `SUCCESS`
+results are stored — non-empty ones for `positiveTtlMillis`, empty ones
+for `emptyTtlMillis`; `FAILED`, `DISABLED` and `UNSUPPORTED_SERVICE` are
+never cached. Cache failures never break fetching. `SegmentCache` stores
+`SegmentFetchResult` (serializable) opaquely; expiry and eviction belong
+to the host implementation. `SkipProviders.clearCache()` delegates to
+the installed cache's `clear()`.
+
 ## ReturnYouTubeDislike
 
 `ReturnYouTubeDislikeClient` fetches estimated dislike counts from

@@ -39,10 +39,11 @@ commit, and the local `Utils.isEnabled` gained the `HOOK` case.
 | `BilibiliProvider.java` | new local provider (bsbsb.top; backend currently unavailable upstream, base URL overridable) | 81 |
 | `ReturnYouTubeDislikeClient.java` + `ReturnYouTubeDislikeInfo.java` + `ReturnYouTubeDislikeApiSettings.java` | adapted from TubularExtractor's `returnyoutubedislike` package (PipePipeExtractor has no such package — it hardcodes the fetch in its YouTube extractor); fetch-only, no vote registration; `apiUrl` defaults to `https://returnyoutubedislikeapi.com/` when unset | 105 / 25 / 13 |
 | `SkipProvider.java` | new local provider interface | 108 |
-| `SkipProviders.java` | new local registry/facade (routes by `serviceId`; only YouTube auto-registered; `getSegmentsResult` result API + legacy `getSegments`) | 205 |
+| `SkipProviders.java` | new local registry/facade (routes by `serviceId`; only YouTube auto-registered; `getSegmentsResult` result API + legacy `getSegments`; optional cache orchestration: key = version+platform+serviceId+cleanVideoId+normalizedApiUrl+category mask, single-flight per key, caches SUCCESS only) | 381 |
 | `SponsorBlockServerProvider.java` | new local wrapper delegating to the helper above | 54 |
 | `MuxCutProvider.java` | new local provider for MuxCut's REST API (not SponsorBlock-wire-compatible); submit/vote unsupported pending format confirmation; retries via `RetryPolicy`/`Retry` | 296 |
-| `SegmentFetchResult.java` | new local result type for `fetchResult`/`getSegmentsResult` (status + segments + error) | 67 |
+| `SegmentFetchResult.java` | new local result type for `fetchResult`/`getSegmentsResult` (status + segments + error); Serializable for persistent host caches | 71 |
+| `SegmentCache.java` + `CachePolicy.java` | new local cache seam + TTL policy (library owns keys, orchestration, single-flight and success-only storage; host owns bounded storage/expiry) | 41 / 45 |
 | `RetryPolicy.java` + `Retry.java` | new local retry policy/budget (attempts, pause, total wall-clock budget) and shared retry loop (retries transport and parse failures) | 60 / 86 |
 
 The helper's core logic (category parameter building, JSON parsing loop)
