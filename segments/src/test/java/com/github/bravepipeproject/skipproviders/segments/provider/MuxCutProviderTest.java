@@ -51,6 +51,14 @@ class MuxCutProviderTest {
             this.outcomes.addAll(Arrays.asList(outcomes));
         }
 
+        static FakeFetcher failingTimes(final int times) {
+            final FakeFetcher fetcher = new FakeFetcher();
+            for (int i = 0; i < times; i++) {
+                fetcher.outcomes.add(new IOException("down"));
+            }
+            return fetcher;
+        }
+
         @Override
         public String get(final String url) throws IOException {
             urls.add(url);
@@ -187,13 +195,12 @@ class MuxCutProviderTest {
 
         assertEquals(2, segments.length);
         assertEquals(4, fetcher.urls.size());
-        assertEquals(Arrays.asList(5000L, 5000L), sleeper.delays);
+        assertEquals(Arrays.asList(10000L, 10000L), sleeper.delays);
     }
 
     @Test
     void fetchReturnsEmptyAfterRetriesExhausted() throws Exception {
-        final FakeFetcher fetcher = new FakeFetcher(
-                new IOException("down"), new IOException("down"), new IOException("down"));
+        final FakeFetcher fetcher = FakeFetcher.failingTimes(5);
         final RecordingSleeper sleeper = new RecordingSleeper();
         final MuxCutProvider provider = new MuxCutProvider(sleeper);
 
@@ -201,7 +208,7 @@ class MuxCutProviderTest {
                 SERVICE_ID, VIDEO_ID, settings(), fetcher);
 
         assertEquals(0, segments.length);
-        assertEquals(3, fetcher.urls.size());
-        assertEquals(Arrays.asList(5000L, 5000L), sleeper.delays);
+        assertEquals(5, fetcher.urls.size());
+        assertEquals(Arrays.asList(10000L, 10000L, 10000L, 10000L), sleeper.delays);
     }
 }

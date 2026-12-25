@@ -83,8 +83,8 @@ public final class MuxCutProvider implements SkipProvider {
 
     private static final String STATUS_APPROVED = "approved";
 
-    private static final int MAX_ATTEMPTS = 3;
-    private static final long RETRY_DELAY_MS = 5_000L;
+    private static final int MAX_ATTEMPTS = 5;
+    private static final long RETRY_DELAY_MS = 10_000L;
     private static final long DEFAULT_VARIANT = 1L;
     private static final double MILLIS_PER_SECOND = 1000.0;
 
