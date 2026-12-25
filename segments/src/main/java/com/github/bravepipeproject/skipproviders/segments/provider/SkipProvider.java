@@ -7,7 +7,6 @@ import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 import com.github.bravepipeproject.skipproviders.segments.internal.Utils;
 
 import java.io.IOException;
-import java.io.UnsupportedEncodingException;
 
 /**
  * A segment database backend (for example the SponsorBlock server for
@@ -55,8 +54,7 @@ public interface SkipProvider {
 
     /**
      * Fetches segments and reports the outcome, distinguishing no
-     * segments from disabled/unsupported/failed fetches. This is the
-     * preferred method for new callers.
+     * segments from disabled/unsupported/failed fetches.
      *
      * @param serviceId the host extractor's service ID, stamped onto the
      *                  returned segments (this library does not interpret it)
@@ -70,18 +68,6 @@ public interface SkipProvider {
                                    String videoId,
                                    SegmentApiSettings settings,
                                    Fetcher fetcher);
-
-    /**
-     * Legacy convenience for {@link #fetchResult}: returns the segments on
-     * success and an empty array on any non-success status.
-     */
-    default VideoSegment[] fetch(final int serviceId,
-                                        final String videoId,
-                                        final SegmentApiSettings settings,
-                                        final Fetcher fetcher)
-            throws UnsupportedEncodingException {
-        return fetchResult(serviceId, videoId, settings, fetcher).segments;
-    }
 
     /**
      * Submits a new segment. Providers without a submission endpoint keep

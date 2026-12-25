@@ -102,9 +102,9 @@ class SkipProvidersTest {
     void muxCutFetchFiltersAndMapsSegments() throws Exception {
         final RecordingFetcher fetcher = new RecordingFetcher();
 
-        final VideoSegment[] segments = SkipProviders.getSegments(
+        final VideoSegment[] segments = SkipProviders.getSegmentsResult(
                 SkipProviders.SERVICE_ID_RUMBLE, VIDEO_ID,
-                muxCutSettings(), fetcher);
+                muxCutSettings(), fetcher).segments;
 
         // intro kept, sponsor filtered by settings, unknown "hook" skipped,
         // highlight kept as POI and widened by the segment constructor.
@@ -148,8 +148,8 @@ class SkipProvidersTest {
         final SegmentApiSettings settings = new SegmentApiSettings();
         settings.includeOutroCategory = true;
 
-        final VideoSegment[] segments = SkipProviders.getSegments(
-                SkipProviders.SERVICE_ID_RUMBLE, VIDEO_ID, settings, fetcher);
+        final VideoSegment[] segments = SkipProviders.getSegmentsResult(
+                SkipProviders.SERVICE_ID_RUMBLE, VIDEO_ID, settings, fetcher).segments;
 
         assertEquals(1, segments.length);
         assertEquals(SegmentCategory.OUTRO, segments[0].category);
@@ -179,8 +179,8 @@ class SkipProvidersTest {
         settings.includeSponsorCategory = true;
         // apiUrl left null: the provider must fall back to its default.
 
-        final VideoSegment[] segments = SkipProviders.getSegments(
-                SkipProviders.SERVICE_ID_YOUTUBE, VIDEO_ID, settings, fetcher);
+        final VideoSegment[] segments = SkipProviders.getSegmentsResult(
+                SkipProviders.SERVICE_ID_YOUTUBE, VIDEO_ID, settings, fetcher).segments;
 
         assertEquals(1, segments.length);
         assertEquals(SegmentCategory.SPONSOR, segments[0].category);
@@ -305,7 +305,7 @@ class SkipProvidersTest {
                 SkipProviders.effectiveApiUrl(
                         SkipProviders.PLATFORM_YOUTUBE, settings));
 
-        SkipProviders.getSegments(
+        SkipProviders.getSegmentsResult(
                 SkipProviders.SERVICE_ID_YOUTUBE, VIDEO_ID, settings, fetcher);
 
         assertTrue(fetcher.getUrls.get(0).startsWith(
@@ -315,24 +315,26 @@ class SkipProvidersTest {
     }
 
     @Test
-    void unknownServiceIdReturnsEmptyWithoutFetching() throws Exception {
+    void unknownServiceIdReportsUnsupportedWithoutFetching() {
         final RecordingFetcher fetcher = new RecordingFetcher();
 
-        final VideoSegment[] segments = SkipProviders.getSegments(
+        final SegmentFetchResult result = SkipProviders.getSegmentsResult(
                 999, VIDEO_ID, muxCutSettings(), fetcher);
 
-        assertEquals(0, segments.length);
+        assertEquals(SegmentFetchResult.Status.UNSUPPORTED_SERVICE, result.status);
+        assertEquals(0, result.segments.length);
         assertTrue(fetcher.getUrls.isEmpty());
     }
 
     @Test
-    void unknownPlatformReturnsEmptyWithoutFetching() throws Exception {
+    void unknownPlatformReportsUnsupportedWithoutFetching() {
         final RecordingFetcher fetcher = new RecordingFetcher();
 
-        final VideoSegment[] segments = SkipProviders.getSegments(
+        final SegmentFetchResult result = SkipProviders.getSegmentsResult(
                 "peertube", SERVICE_ID, VIDEO_ID, muxCutSettings(), fetcher);
 
-        assertEquals(0, segments.length);
+        assertEquals(SegmentFetchResult.Status.UNSUPPORTED_SERVICE, result.status);
+        assertEquals(0, result.segments.length);
         assertTrue(fetcher.getUrls.isEmpty());
     }
 }

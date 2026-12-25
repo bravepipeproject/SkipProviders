@@ -7,11 +7,10 @@ import java.io.Serializable;
  * may legitimately contain zero segments) or a reason why it was not
  * answered.
  *
- * <p>Unlike the legacy array-returning
- * {@link SkipProviders#getSegments(int, String, SegmentApiSettings, Fetcher)},
- * this distinguishes "no segments for this video" ({@link Status#SUCCESS}
- * with an empty array) from "disabled by settings", "no provider for the
- * service", and "fetch failed" (with {@link #error} as the cause).</p>
+ * <p>This distinguishes "no segments for this video"
+ * ({@link Status#SUCCESS} with an empty array) from "disabled by
+ * settings", "no provider for the service", and "fetch failed" (with
+ * {@link #error} as the cause).</p>
  */
 public final class SegmentFetchResult implements Serializable {
 

@@ -78,7 +78,6 @@ SegmentFetchResult result = SkipProviders.getSegmentsResult(
         serviceId, videoId, settings, fetcher);
 // result.status: SUCCESS (segments may be empty), DISABLED,
 // UNSUPPORTED_SERVICE, or FAILED (result.error has the cause).
-// The legacy array-returning getSegments(...) still exists.
 ```
 
 Providers normalize their backend's responses (times, categories,

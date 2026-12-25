@@ -80,8 +80,8 @@ class BilibiliProviderTest {
     void fetchUsesBsbsbDefaultsWithoutUserAgentAndWithOriginHeader() throws Exception {
         final RecordingFetcher fetcher = new RecordingFetcher();
 
-        final VideoSegment[] segments = SkipProviders.getSegments(
-                SERVICE_ID, VIDEO_ID, settings(), fetcher);
+        final VideoSegment[] segments = SkipProviders.getSegmentsResult(
+                SERVICE_ID, VIDEO_ID, settings(), fetcher).segments;
 
         assertEquals(1, segments.length);
         assertEquals("uuid-bili", segments[0].uuid);
@@ -105,7 +105,7 @@ class BilibiliProviderTest {
         final SegmentApiSettings settings = settings();
         settings.apiUrl = "https://example.invalid/api/";
 
-        SkipProviders.getSegments(SERVICE_ID, VIDEO_ID, settings, fetcher);
+        SkipProviders.getSegmentsResult(SERVICE_ID, VIDEO_ID, settings, fetcher);
 
         assertTrue(fetcher.getUrls.get(0).startsWith(
                 "https://example.invalid/api/skipSegments/"), fetcher.getUrls.get(0));

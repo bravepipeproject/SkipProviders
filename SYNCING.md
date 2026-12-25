@@ -38,11 +38,11 @@ commit, and the local `Utils.isEnabled` gained the `HOOK` case.
 | `Fetcher.java` | new, no upstream counterpart (default header overloads now throw `UnsupportedOperationException` — fail loudly if a host does not override them) | 68 |
 | `BilibiliProvider.java` | new local provider (bsbsb.top; backend currently unavailable upstream, base URL overridable) | 81 |
 | `ReturnYouTubeDislikeClient.java` + `ReturnYouTubeDislikeInfo.java` + `ReturnYouTubeDislikeApiSettings.java` | adapted from TubularExtractor's `returnyoutubedislike` package (PipePipeExtractor has no such package — it hardcodes the fetch in its YouTube extractor); fetch-only, no vote registration; `apiUrl` defaults to `https://returnyoutubedislikeapi.com/` when unset | 105 / 25 / 13 |
-| `SkipProvider.java` | new local provider interface | 108 |
-| `SkipProviders.java` | new local registry/facade (routes by `serviceId`; only YouTube auto-registered; `getSegmentsResult` result API + legacy `getSegments`; optional cache orchestration: key = version+platform+serviceId+cleanVideoId+normalizedApiUrl+category mask, single-flight per key, caches SUCCESS only) | 381 |
+| `SkipProvider.java` | new local provider interface (`fetchResult`, `submitSegment`, `voteSegment`, `platform`, default/effective API URL) | 94 |
+| `SkipProviders.java` | new local registry/facade (routes by `serviceId`; only YouTube auto-registered; `getSegmentsResult` result API; optional cache orchestration: key = version+platform+serviceId+cleanVideoId+normalizedApiUrl+category mask, single-flight per key, caches SUCCESS only) | 343 |
 | `SponsorBlockServerProvider.java` | new local wrapper delegating to the helper above | 54 |
 | `MuxCutProvider.java` | new local provider for MuxCut's REST API (not SponsorBlock-wire-compatible); submit/vote unsupported pending format confirmation; retries via `RetryPolicy`/`Retry` | 296 |
-| `SegmentFetchResult.java` | new local result type for `fetchResult`/`getSegmentsResult` (status + segments + error); Serializable for persistent host caches | 71 |
+| `SegmentFetchResult.java` | new local result type for `fetchResult`/`getSegmentsResult` (status + segments + error); Serializable for persistent host caches | 70 |
 | `SegmentCache.java` + `CachePolicy.java` | new local cache seam + TTL policy (library owns keys, orchestration, single-flight and success-only storage; host owns bounded storage/expiry) | 41 / 45 |
 | `RetryPolicy.java` + `Retry.java` | new local retry policy/budget (attempts, pause, total wall-clock budget) and shared retry loop (retries transport and parse failures) | 60 / 86 |
 
@@ -52,7 +52,7 @@ is textually unchanged. All divergence is at the seams:
 | PipePipeExtractor (upstream) | This library |
 |---|---|
 | package `org.schabi.newpipe.extractor.sponsorblock` | package `com.github.bravepipeproject.skipproviders.segments` (renamed pre-publish; normalize the package line when comparing) |
-| `getSegments(StreamExtractor, settings)` | `getSegments(serviceId, videoId, settings, fetcher)`; local `getSegmentsOrThrow` plus provider `fetchResult`/`SegmentFetchResult` distinguish success-empty, disabled, unsupported service and failure |
+| `getSegments(StreamExtractor, settings)` | provider `fetchResult(serviceId, videoId, settings, fetcher)` / facade `getSegmentsResult(...)` returning `SegmentFetchResult`; local helper `getSegmentsOrThrow` distinguishes success-empty, disabled, unsupported service and failure |
 | `SPONSORBLOCK` media-capability check | caller decides; `serviceId` is stamped on segments |
 | `getApiUrl(serviceId)` (YouTube-only map) | `settings.apiUrl` normalized via `Utils.normalizeSegmentApiUrl` (trim, trailing slashes, guaranteed `/api/`), falling back to provider `defaultApiUrl()`; `effectiveApiUrl` reports the same normalized URL |
 | `NewPipe.getDownloader().get(url).responseBody()` | `fetcher.get(url)` |

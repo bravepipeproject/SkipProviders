@@ -106,8 +106,8 @@ class MuxCutProviderTest {
         final RecordingSleeper sleeper = new RecordingSleeper();
         final MuxCutProvider provider = new MuxCutProvider(sleeper);
 
-        final VideoSegment[] segments = provider.fetch(
-                SERVICE_ID, VIDEO_ID, settings(), fetcher);
+        final VideoSegment[] segments = provider.fetchResult(
+                SERVICE_ID, VIDEO_ID, settings(), fetcher).segments;
 
         assertEquals(2, segments.length);
         assertEquals("set-v1-0", segments[0].uuid);
@@ -162,16 +162,16 @@ class MuxCutProviderTest {
         final SegmentApiSettings withHook = settings();
         withHook.includeHookCategory = true;
         final VideoSegment[] included = new MuxCutProvider(new RecordingSleeper())
-                .fetch(SERVICE_ID, VIDEO_ID, withHook,
-                        new FakeFetcher(listResponse, detailResponse));
+                .fetchResult(SERVICE_ID, VIDEO_ID, withHook,
+                        new FakeFetcher(listResponse, detailResponse)).segments;
         assertEquals(1, included.length);
         assertEquals(SegmentCategory.HOOK, included[0].category);
         assertEquals(SegmentAction.SKIP, included[0].action);
         assertEquals(4_500.0, included[0].endTime);
 
         final VideoSegment[] excluded = new MuxCutProvider(new RecordingSleeper())
-                .fetch(SERVICE_ID, VIDEO_ID, settings(),
-                        new FakeFetcher(listResponse, detailResponse));
+                .fetchResult(SERVICE_ID, VIDEO_ID, settings(),
+                        new FakeFetcher(listResponse, detailResponse)).segments;
         assertEquals(0, excluded.length);
     }
 
@@ -181,8 +181,8 @@ class MuxCutProviderTest {
                 SLUG_LIST_RESPONSE, SLUG_DETAIL_RESPONSE);
         final MuxCutProvider provider = new MuxCutProvider(new RecordingSleeper());
 
-        final VideoSegment[] segments = provider.fetch(
-                SERVICE_ID, "v7kaayi", settings(), fetcher);
+        final VideoSegment[] segments = provider.fetchResult(
+                SERVICE_ID, "v7kaayi", settings(), fetcher).segments;
 
         assertEquals(1, segments.length);
         assertEquals("set-slug-0", segments[0].uuid);
@@ -207,8 +207,8 @@ class MuxCutProviderTest {
         final FakeFetcher fetcher = new FakeFetcher(listResponse, detailResponse);
         final MuxCutProvider provider = new MuxCutProvider(new RecordingSleeper());
 
-        final VideoSegment[] segments = provider.fetch(
-                SERVICE_ID, VIDEO_ID, settings(), fetcher);
+        final VideoSegment[] segments = provider.fetchResult(
+                SERVICE_ID, VIDEO_ID, settings(), fetcher).segments;
 
         assertEquals(1, segments.length);
         assertEquals("set-exact-0", segments[0].uuid);
@@ -224,8 +224,8 @@ class MuxCutProviderTest {
         final RecordingSleeper sleeper = new RecordingSleeper();
         final MuxCutProvider provider = new MuxCutProvider(sleeper);
 
-        final VideoSegment[] segments = provider.fetch(
-                SERVICE_ID, VIDEO_ID, settings(), fetcher);
+        final VideoSegment[] segments = provider.fetchResult(
+                SERVICE_ID, VIDEO_ID, settings(), fetcher).segments;
 
         assertEquals(2, segments.length);
         assertEquals(4, fetcher.urls.size());
@@ -238,8 +238,8 @@ class MuxCutProviderTest {
         final RecordingSleeper sleeper = new RecordingSleeper();
         final MuxCutProvider provider = new MuxCutProvider(sleeper);
 
-        final VideoSegment[] segments = provider.fetch(
-                SERVICE_ID, VIDEO_ID, settings(), fetcher);
+        final VideoSegment[] segments = provider.fetchResult(
+                SERVICE_ID, VIDEO_ID, settings(), fetcher).segments;
 
         assertEquals(0, segments.length);
         assertEquals(5, fetcher.urls.size());
