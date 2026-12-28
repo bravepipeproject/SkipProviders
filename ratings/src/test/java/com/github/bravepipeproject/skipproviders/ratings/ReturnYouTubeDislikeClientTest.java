@@ -93,4 +93,26 @@ class ReturnYouTubeDislikeClientTest {
         assertEquals(-1L,
                 ReturnYouTubeDislikeClient.getDislikes(VIDEO_ID, null, fetcher));
     }
+
+    @Test
+    void getInfoEncodesVideoIdInQuery() {
+        final RecordingFetcher fetcher = new RecordingFetcher();
+
+        ReturnYouTubeDislikeClient.getInfo("abc&x=y#z", fetcher);
+
+        assertEquals(
+                "https://returnyoutubedislikeapi.com/votes?videoId=abc%26x%3Dy%23z",
+                fetcher.getUrls.get(0));
+    }
+
+    @Test
+    void getInfoRejectsInvalidApiUrlWithoutFetching() {
+        final RecordingFetcher fetcher = new RecordingFetcher();
+        final ReturnYouTubeDislikeApiSettings settings =
+                new ReturnYouTubeDislikeApiSettings();
+        settings.apiUrl = "https://example.invalid/api?query=1";
+
+        assertNull(ReturnYouTubeDislikeClient.getInfo(VIDEO_ID, settings, fetcher));
+        assertTrue(fetcher.getUrls.isEmpty());
+    }
 }

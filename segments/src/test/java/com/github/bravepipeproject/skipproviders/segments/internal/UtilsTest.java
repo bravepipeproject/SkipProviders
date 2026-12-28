@@ -1,5 +1,7 @@
 package com.github.bravepipeproject.skipproviders.segments.internal;
 
+import com.github.bravepipeproject.skipproviders.common.Fetcher;
+import com.github.bravepipeproject.skipproviders.segments.SegmentFetchResult;
 import com.github.bravepipeproject.skipproviders.segments.SegmentApiSettings;
 import com.github.bravepipeproject.skipproviders.segments.SegmentCategory;
 
@@ -122,5 +124,31 @@ class UtilsTest {
                 Utils.normalizeSegmentApiUrl("https://custom.invalid/v2",
                         "https://default.invalid/api/"));
         assertNull(Utils.normalizeSegmentApiUrl(null, null));
+    }
+
+    @Test
+    void validateFetchInputsReportsDisabledAndInvalidInputs() {
+        final SegmentApiSettings none = new SegmentApiSettings();
+        final SegmentApiSettings enabled = new SegmentApiSettings();
+        enabled.includeSponsorCategory = true;
+        final Fetcher fetcher = new Fetcher() {
+            @Override
+            public String get(final String url) {
+                return "[]";
+            }
+
+            @Override
+            public String post(final String url) {
+                return "{}";
+            }
+        };
+
+        assertEquals(SegmentFetchResult.Status.DISABLED,
+                Utils.validateFetchInputs(none, "vid", fetcher).status);
+        assertEquals(SegmentFetchResult.Status.FAILED,
+                Utils.validateFetchInputs(enabled, null, fetcher).status);
+        assertEquals(SegmentFetchResult.Status.FAILED,
+                Utils.validateFetchInputs(enabled, "vid", null).status);
+        assertNull(Utils.validateFetchInputs(enabled, "vid", fetcher));
     }
 }

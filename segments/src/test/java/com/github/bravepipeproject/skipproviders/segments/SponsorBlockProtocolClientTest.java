@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
@@ -147,5 +149,67 @@ class SponsorBlockProtocolClientTest {
                 SERVICE_ID, VIDEO_ID, settings(), failing);
 
         assertEquals(0, segments.length);
+    }
+
+    @Test
+    void malformedEntriesAreSkippedAndSegmentTimesValidated() throws Exception {
+        final String malformed =
+                "[null,"
+                + "{\"videoID\":null,\"segments\":[]},"
+                + "{\"videoID\":\"" + VIDEO_ID + "\",\"segments\":[null,"
+                + "{\"segment\":[1,2],\"category\":\"sponsor\",\"actionType\":\"skip\"},"
+                + "{\"segment\":\"bad\",\"category\":\"sponsor\",\"actionType\":\"skip\"},"
+                + "{\"segment\":[3,2],\"UUID\":\"reversed\",\"category\":\"sponsor\",\"actionType\":\"skip\"},"
+                + "{\"segment\":[-1,2],\"UUID\":\"negative\",\"category\":\"sponsor\",\"actionType\":\"skip\"},"
+                + "{\"segment\":[1,2],\"UUID\":\"unknown\",\"category\":\"nope\",\"actionType\":\"skip\"},"
+                + "{\"segment\":[1,2],\"UUID\":\"good\",\"category\":\"sponsor\",\"actionType\":\"skip\"}]}]";
+        final Fetcher fetcher = new Fetcher() {
+            @Override
+            public String get(final String url) {
+                return malformed;
+            }
+
+            @Override
+            public String post(final String url) {
+                return "{}";
+            }
+        };
+
+        final VideoSegment[] segments =
+                SponsorBlockProtocolClient.getSegments(SERVICE_ID, VIDEO_ID, settings(), fetcher);
+
+        assertEquals(1, segments.length);
+        assertEquals("good", segments[0].uuid);
+    }
+
+    @Test
+    void submitAndVoteEncodeDynamicQueryValues() throws Exception {
+        final List<String> postUrls = new ArrayList<>();
+        final Fetcher fetcher = new Fetcher() {
+            @Override
+            public String get(final String url) {
+                return "[]";
+            }
+
+            @Override
+            public String post(final String url) {
+                postUrls.add(url);
+                return "{}";
+            }
+        };
+        final VideoSegment segment = new VideoSegment(
+                "uuid", 1000, 2000, SegmentCategory.SPONSOR,
+                SegmentAction.SKIP, SERVICE_ID);
+
+        SponsorBlockProtocolClient.submitVideoSegment(
+                "vid&1", segment, "https://example.invalid/api/", "user&id=x", fetcher);
+        SponsorBlockProtocolClient.submitVideoSegmentVote(
+                "uuid#2", 1, "https://example.invalid/api/", "user&id=x", fetcher);
+
+        assertEquals(2, postUrls.size());
+        assertTrue(postUrls.get(0).contains("videoID=vid%261"), postUrls.get(0));
+        assertTrue(postUrls.get(0).contains("userID=user%26id%3Dx"), postUrls.get(0));
+        assertTrue(postUrls.get(1).contains("UUID=uuid%232"), postUrls.get(1));
+        assertTrue(postUrls.get(1).contains("userID=user%26id%3Dx"), postUrls.get(1));
     }
 }

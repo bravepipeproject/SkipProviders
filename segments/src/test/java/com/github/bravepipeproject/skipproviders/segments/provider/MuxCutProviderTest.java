@@ -343,4 +343,22 @@ class MuxCutProviderTest {
         assertEquals(SegmentFetchResult.Status.FAILED, result.status);
         assertTrue(result.error instanceof IllegalStateException);
     }
+
+    @Test
+    void fetchDropsSegmentsWithInvalidTimes() throws Exception {
+        final String list = "[{\"id\":\"set-bad\",\"externalId\":\"" + VIDEO_ID
+                + "\",\"status\":\"approved\",\"variant\":1}]";
+        final String detail = "{\"id\":\"set-bad\",\"segments\":["
+                + "{\"start\":3,\"end\":2,\"category\":\"sponsor\"},"
+                + "{\"start\":-1,\"end\":2,\"category\":\"sponsor\"},"
+                + "{\"start\":1,\"end\":2,\"category\":\"sponsor\"}]}";
+        final MuxCutProvider provider = new MuxCutProvider(new RecordingSleeper());
+
+        final VideoSegment[] segments = provider.fetchResult(
+                SERVICE_ID, VIDEO_ID, settings(), new FakeFetcher(list, detail)).segments;
+
+        assertEquals(1, segments.length);
+        assertEquals(1000.0, segments[0].startTime);
+        assertEquals(2000.0, segments[0].endTime);
+    }
 }

@@ -106,12 +106,18 @@ SegmentFetchResult result = SkipProviders.getSegmentsResult(
 
 Providers normalize their backend's responses (times, categories,
 UUIDs, actions, category filtering) into `VideoSegment`s, so
-clients only ever deal with one model. API URLs are normalized
+clients only ever deal with one model. Malformed entries (non-objects,
+unknown categories/actions, negative/inverted/non-finite times) are
+skipped rather than failing the whole fetch, and dynamic query values
+are URL-encoded. API URLs are normalized
 (trimmed, trailing slashes, guaranteed `/api/` for segment providers)
 with the provider's built-in default when the settings carry none;
 `SkipProviders.effectiveApiUrl(serviceId, settings)` (and
 `ReturnYouTubeDislikeClient.effectiveApiUrl(settings)`) expose the same
-resolved URL that requests use.
+resolved URL that requests use. `apiUrl` is trusted host/user
+configuration: only absolute `http`/`https` URLs with a host and without
+userinfo, query or fragment are accepted; hosts that require HTTPS must
+enforce that in their settings UI/transport.
 
 `MuxCutProvider` retries transient transport and parse failures under a
 `RetryPolicy` (attempts, pause, total wall-clock budget; default

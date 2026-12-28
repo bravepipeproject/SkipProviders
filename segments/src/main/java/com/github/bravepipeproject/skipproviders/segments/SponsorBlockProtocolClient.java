@@ -180,42 +180,63 @@ public final class SponsorBlockProtocolClient {
                     ? fetcher.get(url, headers, timeoutSeconds) : fetcher.get(url, headers);
         }
         final JsonArray responseArray = JsonParser.array().from(responseBody);
-
         final ArrayList<VideoSegment> result = new ArrayList<>();
+        if (responseArray == null) {
+            return result.toArray(new VideoSegment[0]);
+        }
 
         for (final Object obj1 : responseArray) {
+            if (!(obj1 instanceof JsonObject)) {
+                continue;
+            }
             final JsonObject jObj1 = (JsonObject) obj1;
-
-            final String responseVideoId = jObj1.getString("videoID");
-            if (!responseVideoId.equals(videoId)) {
+            final Object responseVideoId = jObj1.get("videoID");
+            if (!(responseVideoId instanceof String) || !videoId.equals(responseVideoId)) {
                 continue;
             }
-
-            final JsonArray segmentArray = (JsonArray) jObj1.get("segments");
-            if (segmentArray == null) {
+            final Object segments = jObj1.get("segments");
+            if (!(segments instanceof JsonArray)) {
                 continue;
             }
+            final JsonArray segmentArray = (JsonArray) segments;
 
             for (final Object obj2 : segmentArray) {
-                final JsonObject jObj2 = (JsonObject) obj2;
-
-                final JsonArray segmentInfo = (JsonArray) jObj2.get("segment");
-                if (segmentInfo == null) {
+                if (!(obj2 instanceof JsonObject)) {
                     continue;
                 }
-
-                final String uuid = jObj2.getString("UUID");
-                final double startTime = segmentInfo.getDouble(0) * 1000;
-                final double endTime = segmentInfo.getDouble(1) * 1000;
-                final String category = jObj2.getString("category");
-                final String action = jObj2.getString("actionType");
-
-                final VideoSegment sponsorBlockSegment =
-                        new VideoSegment(uuid, startTime, endTime,
-                                SegmentCategory.fromApiName(category),
-                                SegmentAction.fromApiName(action),
-                                serviceId);
-                result.add(sponsorBlockSegment);
+                final JsonObject jObj2 = (JsonObject) obj2;
+                final Object segmentInfoObj = jObj2.get("segment");
+                if (!(segmentInfoObj instanceof JsonArray)) {
+                    continue;
+                }
+                final JsonArray segmentInfo = (JsonArray) segmentInfoObj;
+                if (segmentInfo.size() < 2
+                        || !(segmentInfo.get(0) instanceof Number)
+                        || !(segmentInfo.get(1) instanceof Number)) {
+                    continue;
+                }
+                final Object categoryObj = jObj2.get("category");
+                final Object actionObj = jObj2.get("actionType");
+                if (!(categoryObj instanceof String) || !(actionObj instanceof String)) {
+                    continue;
+                }
+                final SegmentCategory category;
+                final SegmentAction action;
+                try {
+                    category = SegmentCategory.fromApiName((String) categoryObj);
+                    action = SegmentAction.fromApiName((String) actionObj);
+                } catch (final IllegalArgumentException e) {
+                    continue;
+                }
+                final Object uuidObj = jObj2.get("UUID");
+                final String uuid = uuidObj instanceof String ? (String) uuidObj : null;
+                final double startTime = ((Number) segmentInfo.get(0)).doubleValue() * 1000;
+                final double endTime = ((Number) segmentInfo.get(1)).doubleValue() * 1000;
+                if (!Utils.isValidSegmentRange(startTime, endTime)) {
+                    continue;
+                }
+                result.add(new VideoSegment(uuid, startTime, endTime,
+                        category, action, serviceId));
             }
         }
 
@@ -275,12 +296,14 @@ public final class SponsorBlockProtocolClient {
                 ? startInSeconds
                 : segment.endTime / 1000.0;
 
+        final String encodedVideoId = Utils.encodeUrlUtf8(videoId);
+        final String encodedUserId = Utils.encodeUrlUtf8(userId == null ? "" : userId);
         final String url = apiUrl + "skipSegments?"
-                + "videoID=" + videoId
+                + "videoID=" + encodedVideoId
                 + "&startTime=" + startInSeconds
                 + "&endTime=" + endInSeconds
                 + "&category=" + segment.category.getApiName()
-                + "&userID=" + userId
+                + "&userID=" + encodedUserId
                 + (includeUserAgentParam ? "&userAgent=SkipProviders/1.0.0" : "")
                 + "&actionType=" + actionType;
         return post(fetcher, url, headers, timeoutSeconds);
@@ -318,9 +341,11 @@ public final class SponsorBlockProtocolClient {
                                                 final Map<String, String> headers,
                                                 final int timeoutSeconds)
             throws IOException {
+        final String encodedUuid = Utils.encodeUrlUtf8(uuid == null ? "" : uuid);
+        final String encodedUserId = Utils.encodeUrlUtf8(userId == null ? "" : userId);
         final String url = apiUrl + "voteOnSponsorTime?"
-                + "UUID=" + uuid
-                + "&userID=" + userId
+                + "UUID=" + encodedUuid
+                + "&userID=" + encodedUserId
                 + "&type=" + vote;
 
         return post(fetcher, url, headers, timeoutSeconds);

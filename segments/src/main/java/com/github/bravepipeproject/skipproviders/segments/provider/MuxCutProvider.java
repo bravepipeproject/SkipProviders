@@ -191,6 +191,9 @@ public final class MuxCutProvider extends AbstractSkipProvider {
             }
             final double startTime = numberOrZero(segmentObject, KEY_START) * MILLIS_PER_SECOND;
             final double endTime = numberOrZero(segmentObject, KEY_END) * MILLIS_PER_SECOND;
+            if (!Utils.isValidSegmentRange(startTime, endTime)) {
+                continue;
+            }
             final SegmentAction action = category == SegmentCategory.HIGHLIGHT
                     ? SegmentAction.POI : SegmentAction.SKIP;
             result.add(new VideoSegment(

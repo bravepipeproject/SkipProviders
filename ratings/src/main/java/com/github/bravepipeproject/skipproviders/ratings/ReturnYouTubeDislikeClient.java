@@ -9,6 +9,9 @@ import com.grack.nanojson.JsonParserException;
 import com.github.bravepipeproject.skipproviders.common.Fetcher;
 
 import java.io.IOException;
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Fetch-only client for the ReturnYouTubeDislike API
@@ -61,7 +64,17 @@ public final class ReturnYouTubeDislikeClient {
         }
 
         final String cleanVideoId = videoId.split("\\?")[0];
-        final String url = normalizedBaseUrl(settings) + "votes?videoId=" + cleanVideoId;
+        final String baseUrl = normalizedBaseUrl(settings);
+        if (baseUrl == null) {
+            return null;
+        }
+        final String encodedVideoId;
+        try {
+            encodedVideoId = URLEncoder.encode(cleanVideoId, StandardCharsets.UTF_8.name());
+        } catch (final UnsupportedEncodingException e) {
+            return null;
+        }
+        final String url = baseUrl + "votes?videoId=" + encodedVideoId;
 
         final JsonObject response;
         try {

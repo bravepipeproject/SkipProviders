@@ -164,6 +164,16 @@ public final class Utils {
         return null;
     }
 
+    /**
+     * @return whether parsed segment bounds are usable: finite, non-negative,
+     *         and not inverted (highlight segments legitimately have
+     *         start == end in the API).
+     */
+    public static boolean isValidSegmentRange(final double startTime, final double endTime) {
+        return Double.isFinite(startTime) && Double.isFinite(endTime)
+                && startTime >= 0 && endTime >= startTime;
+    }
+
     public static String encodeUrlUtf8(final String string) throws UnsupportedEncodingException {
         return URLEncoder.encode(string, StandardCharsets.UTF_8.name());
     }
