@@ -69,7 +69,7 @@ is textually unchanged. All divergence is at the seams:
 | `NewPipe.getDownloader().post(url, null, new byte[0])` → `Response` | `fetcher.post(url)` → `String` |
 | `Utils.encodeUrlUtf8` / `Utils.toSha256` | this library's own `internal.Utils` (public only for subpackage sharing), identical call sites; local additions `normalizeSegmentApiUrl`, `withNormalizedApiUrl`, `isEnabled`/`hasEnabledCategory`, `validateFetchInputs` have no upstream counterpart; generic `normalizeBaseUrl` lives in `common.internal.BaseUrls` |
 | `submit*(StreamInfo, ...)` + `AntiBotException` | `submit*(videoId, ...)` + `Fetcher`, `IOException` only |
-| `userAgent=PipePipe/1.1.0` (submit) | `userAgent=SkipProviders/1.0.0` |
+| `userAgent=PipePipe/1.1.0` (submit) | `userAgent=SkipProviders/0.0.1` |
 | capability gate + `getApiUrl(serviceId)` in helper | moved to providers: `SponsorBlockServerProvider` (youtube, default `sponsor.ajay.app/api/`), `MuxCutProvider` (rumble), `BilibiliProvider` (bilibili, default `bsbsb.top/api/`, no `userAgent` param + `Origin` header — re-added from PipePipeExtractor `cf0574bf04^`); `SkipProviders` routes only by extractor `serviceId` (platform strings are provider metadata/cache-key identity). Only youtube=0 is auto-registered (universal across forks); rumble/bilibili mappings are explicit host wiring via `registerServiceId` because IDs collide across forks (5 = Bilibili in PipePipeExtractor but BitChute in BravePipeExtractor; rumble=6 per BravePipeExtractor); unknown service ID → UNSUPPORTED_SERVICE |
 | `Downloader.get(url, headers)` (Bilibili only, upstream) | `Fetcher.get/post(url, headers[, timeoutSeconds])` header defaults throw `UnsupportedOperationException`; hosts override to send headers (fail loudly otherwise) |
 

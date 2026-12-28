@@ -44,9 +44,9 @@ procedure for syncing future upstream changes.
 
 ```groovy
 // JitPack
-implementation "com.github.bravepipeproject.skip-providers:segments:1.0.0"
+implementation "com.github.bravepipeproject.skip-providers:segments:0.0.1"
 // Optional, only if ratings are needed:
-implementation "com.github.bravepipeproject.skip-providers:ratings:1.0.0"
+implementation "com.github.bravepipeproject.skip-providers:ratings:0.0.1"
 ```
 
 Local development follows the same pattern as BravePipeExtractor and

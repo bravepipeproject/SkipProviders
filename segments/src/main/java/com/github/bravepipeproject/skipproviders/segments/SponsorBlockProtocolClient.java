@@ -304,7 +304,7 @@ public final class SponsorBlockProtocolClient {
                 + "&endTime=" + endInSeconds
                 + "&category=" + segment.category.getApiName()
                 + "&userID=" + encodedUserId
-                + (includeUserAgentParam ? "&userAgent=SkipProviders/1.0.0" : "")
+                + (includeUserAgentParam ? "&userAgent=SkipProviders/0.0.1" : "")
                 + "&actionType=" + actionType;
         return post(fetcher, url, headers, timeoutSeconds);
     }
