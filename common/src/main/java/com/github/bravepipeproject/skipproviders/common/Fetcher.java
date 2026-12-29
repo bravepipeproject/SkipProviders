@@ -4,7 +4,8 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * Transport abstraction for {@link SponsorBlockProtocolClient}.
+ * Transport abstraction for the segments module's SponsorBlock
+ * protocol helper ({@code SponsorBlockProtocolClient}).
  *
  * <p>The host application implements this with whatever HTTP stack it already
  * has (for example BravePipe's {@code DownloaderImpl} via
