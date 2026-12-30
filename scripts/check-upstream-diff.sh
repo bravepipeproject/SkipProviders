@@ -45,7 +45,7 @@ esac; }
 # The import commit: last commit that only added upstream files
 # (already in the segments module).
 IMPORT_COMMIT="$(git -C "$REPO_ROOT" log --format=%H --diff-filter=A -- \
-    "$IMPORT_LOCAL/SegmentCategory.java" | tail -1)"
+    "$IMPORT_LOCAL/SponsorBlockCategory.java" | tail -1)"
 IMPORT_LOCAL_FILES="$(git -C "$REPO_ROOT" ls-tree -r --name-only \
     "$IMPORT_COMMIT" -- "$IMPORT_LOCAL" 2>/dev/null \
     | sed 's|.*/||' | sort -u)"
@@ -71,14 +71,14 @@ print("\n".join(sorted(item["name"] for item in items
 UPSTREAM_SPACE=" $(printf '%s' "$UPSTREAM_FILES" | tr '\n' ' ') "
 
 echo "Upstream ref:        $REF"
-echo "Verbatim import:     ${IMPORT_COMMIT:0:12}"
+echo "Import:              ${IMPORT_COMMIT:0:12}"
 echo
 
 while IFS= read -r f; do
     [ -z "$f" ] && continue
     local_f="$(local_name "$f")"
     if ! [ -f "$REPO_ROOT/$LOCAL/$local_f" ]; then
-        if contains "$IMPORT_SPACE" "$upstream_f"; then
+        if contains "$IMPORT_SPACE" "$f"; then
             echo "== $f: upstream file missing locally (existed at import)"
         else
             echo "== $f: NEW upstream file (not imported locally)"

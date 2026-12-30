@@ -36,13 +36,13 @@ ReturnYouTubeDislike client. Tests mirror the same module/package tree.
 
 | File | State | Lines |
 |---|---|---|
-| `SegmentAction.java` | identical except package line | 27 |
-| `SegmentCategory.java` | identical except package line (incl. upstream `HOOK`) | 52 |
-| `VideoSegment.java` | identical except package line | 32 |
-| `SegmentApiSettings.java` | identical except package line (incl. `includeHookCategory`) | 16 |
+| `SegmentAction.java` | identical except package/name | 27 |
+| `SegmentCategory.java` | identical except package/name (incl. upstream `HOOK`) | 52 |
+| `VideoSegment.java` | identical except package/name | 32 |
+| `SegmentApiSettings.java` | identical except package/name (incl. `includeHookCategory`) | 16 |
 | `SponsorBlockProtocolClient.java` | adapted (package-normalized vs upstream `main`, 205→365 lines); includes the bsbsb.top branches PipePipeExtractor removed in `cf0574bf04` (re-added for `BilibiliProvider`: no-`userAgent` overloads + header params) and a local failure-propagating public `getSegmentsOrThrow` (provider subpackage only) for `SegmentFetchResult` status reporting (with provider timeout hint); local public timeout-aware submit/vote overloads (provider subpackage only); defensive JSON parsing with segment-range validation/unknown-item skipping; submit/vote query values URL-encoded; imports `internal.Utils` | 365 |
 | `Utils.java` | new local file in `segments/internal/` (public only for subpackage sharing, not public API): `encodeUrlUtf8`/`toSha256` copied from upstream `Utils`; local `normalizeSegmentApiUrl` (via `common` `BaseUrls.normalizeBaseUrl`), `withNormalizedApiUrl` (one settings field copy for all providers), `isEnabled`/`hasEnabledCategory` (one category-flag switch), `validateFetchInputs` (shared fetch-input validation), `isValidSegmentRange` (finite/non-negative/non-inverted parsed bounds) | 194 |
-| `Fetcher.java` | new in `common/` module, no upstream counterpart (default header overloads throw `UnsupportedOperationException`; timeout-hint overloads default to non-timeout methods) | 103 |
+| `Fetcher.java` | new in `common/` module, no upstream counterpart (default header overloads throw `UnsupportedOperationException`; timeout-hint overloads default to non-timeout methods) | 104 |
 | `BaseUrls.java` | new local file in `common/internal/` (not public API): generic base-URL resolution shared by `segments` (`/api/` logic) and `ratings`; validates absolute http/https URLs with host, rejecting userinfo/query/fragment | 68 |
 | `BilibiliProvider.java` | new local provider subclass of `SponsorBlockProtocolProvider` (bsbsb.top; backend currently unavailable upstream, base URL overridable; timeout hint 3 s) | 48 |
 | `ReturnYouTubeDislikeClient.java` + `ReturnYouTubeDislikeInfo.java` + `ReturnYouTubeDislikeApiSettings.java` | adapted from TubularExtractor's `returnyoutubedislike` package (PipePipeExtractor has no such package — it hardcodes the fetch in its YouTube extractor); fetch-only, no vote registration; `apiUrl` defaults to `https://returnyoutubedislikeapi.com/` when unset; now in `ratings/` module as a simple client (no provider interface/cache); video ID query-encoded; invalid API URL yields no request | 122 / 25 / 13 |
@@ -55,6 +55,19 @@ ReturnYouTubeDislike client. Tests mirror the same module/package tree.
 | `SkipDecider.java` + `SkipDecision.java` | new local pure skip decision helper in `skip/` (SKIP-action segment containing progress -> target millis, forward/rewind; POI ignored) | 57 / 33 |
 | `SegmentCache.java` + `CachePolicy.java` | new local cache seam + TTL policy in `cache/` (library owns keys, orchestration, single-flight and success-only storage; host owns bounded storage/expiry) | 46 / 45 |
 | `RetryPolicy.java` + `Retry.java` | new local retry policy/budget in `provider/` (attempts, pause, total wall-clock budget) and shared retry loop (retries transport and parse failures) | 62 / 86 |
+
+### Renamed upstream files
+
+The rename commit maps upstream filenames to local filenames below
+(the diff script carries the same map):
+
+| Upstream file | Local file |
+|---|---|
+| `SponsorBlockSegment.java` | `VideoSegment.java` |
+| `SponsorBlockCategory.java` | `SegmentCategory.java` |
+| `SponsorBlockAction.java` | `SegmentAction.java` |
+| `SponsorBlockApiSettings.java` | `SegmentApiSettings.java` |
+| `SponsorBlockExtractorHelper.java` | `SponsorBlockProtocolClient.java` |
 
 The helper's core logic (category parameter building, JSON parsing loop)
 is textually unchanged. All divergence is at the seams:
