@@ -11,7 +11,7 @@ allprojects {
     }
 
     version '0.0.1'
-    group 'com.github.bravepipeproject.skip-providers'
+    group 'com.github.bravepipeproject.SkipProviders'
 
     repositories {
         mavenCentral()

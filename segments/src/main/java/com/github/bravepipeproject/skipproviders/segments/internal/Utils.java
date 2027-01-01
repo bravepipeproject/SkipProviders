@@ -39,7 +39,7 @@ public final class Utils {
 
     /**
      * Resolves and normalizes a SponsorBlock-protocol API base URL: the
-     * same clean-up as {@link #BaseUrls.normalizeBaseUrl(String, String)}, and the
+     * same clean-up as {@link BaseUrls#normalizeBaseUrl(String, String)}, and the
      * path is ensured to end with {@code /api/} (the apiUrl convention
      * every segment provider uses, and what a user typing just the host
      * name meant).

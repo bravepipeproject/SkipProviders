@@ -44,9 +44,9 @@ procedure for syncing future upstream changes.
 
 ```groovy
 // JitPack
-implementation "com.github.bravepipeproject.skip-providers:segments:0.0.1"
+implementation "com.github.bravepipeproject.SkipProviders:segments:0.0.1"
 // Optional, only if ratings are needed:
-implementation "com.github.bravepipeproject.skip-providers:ratings:0.0.1"
+implementation "com.github.bravepipeproject.SkipProviders:ratings:0.0.1"
 ```
 
 Local development follows the same pattern as BravePipeExtractor and
@@ -55,7 +55,7 @@ HlsDownloader: in the consuming project's `settings.gradle(.kts)` add
 ```kotlin
 includeBuild("../SkipProviders") {
     dependencySubstitution {
-        substitute(module("com.github.bravepipeproject.skip-providers:segments"))
+        substitute(module("com.github.bravepipeproject.SkipProviders:segments"))
             .using(project(":segments"))
     }
 }
@@ -68,7 +68,7 @@ consumers resolve a single version).
 ## Package layout
 
 Three Gradle modules under the `SkipProviders` umbrella
-(group `com.github.bravepipeproject.skip-providers`):
+(group `com.github.bravepipeproject.SkipProviders`):
 
 - `common` — transport contract `Fetcher` plus internal `BaseUrls`
   (base-URL normalization shared by the other modules; not public API).
